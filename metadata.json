@@ -1,6 +1,6 @@
 {
   "name": "BotMat",
-  "description": "AI-powered chess app with customizable bots and coaches, 300 tactical puzzles, live coaching, and serverless peer-to-peer multiplayer.",
+  "description": "AI-powered chess app by Helfrex Studio with customizable bots and coaches, 300 tactical puzzles, live coaching, and serverless peer-to-peer multiplayer.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

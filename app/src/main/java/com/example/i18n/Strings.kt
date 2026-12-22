@@ -151,7 +151,10 @@ data class LocalizedStrings(
     val eyeName: (EyeStyle) -> String,
     val accessoryName: (AccessoryStyle) -> String,
     val difficultyName: (PuzzleDifficulty) -> String,
-    val genderName: (AvatarGender) -> String
+    val genderName: (AvatarGender) -> String,
+    val aboutSectionTitle: String,
+    val developerLabel: String,
+    val developerName: String
 )
 
 object Strings {
@@ -255,7 +258,10 @@ object Strings {
         eyeName = { when (it) { EyeStyle.ROUND -> "Round"; EyeStyle.ALMOND -> "Almond"; EyeStyle.DETERMINED -> "Sharp"; EyeStyle.HAPPY -> "Happy"; EyeStyle.SERIOUS -> "Calm"; EyeStyle.WIDE -> "Wide" } },
         accessoryName = { when (it) { AccessoryStyle.NONE -> "None"; AccessoryStyle.GLASSES -> "Glasses"; AccessoryStyle.SUNGLASSES -> "Shades"; AccessoryStyle.CAP -> "Cap"; AccessoryStyle.HEADSET -> "Headset"; AccessoryStyle.BOW -> "Bow"; AccessoryStyle.CROWN -> "Crown"; AccessoryStyle.SCARF -> "Scarf" } },
         difficultyName = { when (it) { PuzzleDifficulty.EASY -> "Easy"; PuzzleDifficulty.MEDIUM -> "Medium"; PuzzleDifficulty.HARD -> "Hard"; PuzzleDifficulty.BRILLIANT -> "Brilliant" } },
-        genderName = { if (it == AvatarGender.MALE) "Male" else "Female" }
+        genderName = { if (it == AvatarGender.MALE) "Male" else "Female" },
+        aboutSectionTitle = "About",
+        developerLabel = "Developer",
+        developerName = "Helfrex Studio"
     )
 
     private val TurkishStrings = LocalizedStrings(
@@ -352,7 +358,10 @@ object Strings {
         eyeName = { when (it) { EyeStyle.ROUND -> "Yuvarlak"; EyeStyle.ALMOND -> "Badem"; EyeStyle.DETERMINED -> "Keskin"; EyeStyle.HAPPY -> "Gülen"; EyeStyle.SERIOUS -> "Sakin"; EyeStyle.WIDE -> "İri" } },
         accessoryName = { when (it) { AccessoryStyle.NONE -> "Yok"; AccessoryStyle.GLASSES -> "Gözlük"; AccessoryStyle.SUNGLASSES -> "Güneş Gözlüğü"; AccessoryStyle.CAP -> "Şapka"; AccessoryStyle.HEADSET -> "Kulaklık"; AccessoryStyle.BOW -> "Fiyonk"; AccessoryStyle.CROWN -> "Taç"; AccessoryStyle.SCARF -> "Atkı" } },
         difficultyName = { when (it) { PuzzleDifficulty.EASY -> "Kolay"; PuzzleDifficulty.MEDIUM -> "Orta"; PuzzleDifficulty.HARD -> "Zor"; PuzzleDifficulty.BRILLIANT -> "Brilliant" } },
-        genderName = { if (it == AvatarGender.MALE) "Erkek" else "Kadın" }
+        genderName = { if (it == AvatarGender.MALE) "Erkek" else "Kadın" },
+        aboutSectionTitle = "Hakkında",
+        developerLabel = "Yapımcı",
+        developerName = "Helfrex Studio"
     )
 
     private val RussianStrings = LocalizedStrings(
@@ -449,6 +458,9 @@ object Strings {
         eyeName = { when (it) { EyeStyle.ROUND -> "Круглые"; EyeStyle.ALMOND -> "Миндаль"; EyeStyle.DETERMINED -> "Строгие"; EyeStyle.HAPPY -> "Весёлые"; EyeStyle.SERIOUS -> "Спокойные"; EyeStyle.WIDE -> "Широкие" } },
         accessoryName = { when (it) { AccessoryStyle.NONE -> "Нет"; AccessoryStyle.GLASSES -> "Очки"; AccessoryStyle.SUNGLASSES -> "Солнечные"; AccessoryStyle.CAP -> "Кепка"; AccessoryStyle.HEADSET -> "Наушники"; AccessoryStyle.BOW -> "Бант"; AccessoryStyle.CROWN -> "Корона"; AccessoryStyle.SCARF -> "Шарф" } },
         difficultyName = { when (it) { PuzzleDifficulty.EASY -> "Лёгкие"; PuzzleDifficulty.MEDIUM -> "Средние"; PuzzleDifficulty.HARD -> "Сложные"; PuzzleDifficulty.BRILLIANT -> "Блестящие" } },
-        genderName = { if (it == AvatarGender.MALE) "Мужской" else "Женский" }
+        genderName = { if (it == AvatarGender.MALE) "Мужской" else "Женский" },
+        aboutSectionTitle = "О приложении",
+        developerLabel = "Разработчик",
+        developerName = "Helfrex Studio"
     )
 }

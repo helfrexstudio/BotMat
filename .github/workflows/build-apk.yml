@@ -10,32 +10,83 @@ on:
 permissions:
   contents: read
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
-          distribution: temurin
+          distribution: 'temurin'
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure Android SDK (API 37)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+
+          SDKMANAGER=""
+          if [ -x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          elif [ -x "${SDK_ROOT}/cmdline-tools/bin/sdkmanager" ]; then
+            SDKMANAGER="${SDK_ROOT}/cmdline-tools/bin/sdkmanager"
+          else
+            FOUND="$(find "${SDK_ROOT}/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+            if [ -n "${FOUND}" ]; then
+              chmod +x "${FOUND}"
+              SDKMANAGER="${FOUND}"
+            fi
+          fi
+
+          if [ -z "${SDKMANAGER}" ]; then
+            echo "Installing Android command-line tools..."
+            mkdir -p "${SDK_ROOT}/cmdline-tools"
+            TMP_ZIP="$(mktemp /tmp/cmdline-tools-XXXXXX.zip)"
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "${TMP_ZIP}"
+            TMP_DIR="$(mktemp -d /tmp/cmdline-tools-extract-XXXXXX)"
+            unzip -q "${TMP_ZIP}" -d "${TMP_DIR}"
+            mv "${TMP_DIR}/cmdline-tools" "${SDK_ROOT}/cmdline-tools/latest"
+            rm -rf "${TMP_ZIP}" "${TMP_DIR}"
+            SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          fi
+
+          echo "${SDK_ROOT}/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "${SDK_ROOT}/platform-tools" >> "$GITHUB_PATH"
+
+          echo "Accepting Android SDK licenses..."
+          set +o pipefail
+          yes | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || true
+          set -o pipefail
+
+          echo "Installing required Android SDK packages..."
+          "${SDKMANAGER}" "platform-tools" || true
+          "${SDKMANAGER}" "platforms;android-37.0" || "${SDKMANAGER}" "platforms;android-37" || true
+          "${SDKMANAGER}" "build-tools;37.0.0" || "${SDKMANAGER}" "build-tools;36.0.0" || true
+
+          ls -la "${SDK_ROOT}/platforms" "${SDK_ROOT}/build-tools"
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.3.1'
+          cache-provider: basic
 
       - name: Ensure debug keystore exists
+        shell: bash
         run: |
           if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
+            keytool -genkeypair -noprompt \
               -keystore debug.keystore \
               -storepass android \
               -alias androiddebugkey \
@@ -43,35 +94,36 @@ jobs:
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-      - name: Ensure gradlew is executable
-        run: |
-          if [ -f gradlew ]; then
-            chmod +x gradlew
+              -dname "CN=Helfrex Studio Debug,O=Helfrex Studio,C=US"
           fi
 
       - name: Build Debug APK
+        shell: bash
         run: |
-          if [ -f gradlew ]; then
-            ./gradlew assembleDebug --no-daemon
+          set -euo pipefail
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            sed -i 's/\r$//' gradlew
+            chmod +x gradlew
+            ./gradlew assembleDebug --no-daemon --stacktrace
           else
-            gradle assembleDebug --no-daemon
+            gradle assembleDebug --no-daemon --stacktrace
           fi
-
-      - name: Run Unit Tests
-        run: |
-          if [ -f gradlew ]; then
-            ./gradlew :app:testDebugUnitTest --no-daemon
-          else
-            gradle :app:testDebugUnitTest --no-daemon
-          fi
+          ls -lh app/build/outputs/apk/debug/
 
       - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: BotMat-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Run Unit Tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+          else
+            gradle :app:testDebugUnitTest --no-daemon --stacktrace
+          fi
