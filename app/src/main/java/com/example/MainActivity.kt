@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.i18n.Strings
 import com.example.model.MainTab
+import com.example.ui.screens.BotSetupScreen
 import com.example.ui.screens.GameScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LearnScreen
@@ -61,11 +62,12 @@ fun BotMatApp(vm: BotMatViewModel = viewModel()) {
     val activeTab by vm.activeTab.collectAsStateWithLifecycle()
     val activeGame by vm.activeGame.collectAsStateWithLifecycle()
     val isOnlineOpen by vm.isOnlineScreenOpen.collectAsStateWithLifecycle()
+    val isBotSetupOpen by vm.isBotSetupOpen.collectAsStateWithLifecycle()
     val p2pStatus by vm.p2pStatus.collectAsStateWithLifecycle()
     val apiTestState by vm.apiTestState.collectAsStateWithLifecycle()
     val strings = Strings.of(settings.language)
 
-    val showBottomBar = settings.isOnboarded && activeGame == null && !isOnlineOpen
+    val showBottomBar = settings.isOnboarded && activeGame == null && !isOnlineOpen && !isBotSetupOpen
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -129,6 +131,7 @@ fun BotMatApp(vm: BotMatViewModel = viewModel()) {
                         settings = settings,
                         strings = strings,
                         onSquareTap = vm::onSquareTapped,
+                        onPieceDragMove = vm::onPieceDragged,
                         onConfirmPromotion = vm::confirmPromotion,
                         onOpenGear = { vm.setGearDialogVisible(true) },
                         onCloseGear = { vm.setGearDialogVisible(false) },
@@ -140,6 +143,7 @@ fun BotMatApp(vm: BotMatViewModel = viewModel()) {
                         onPlayAgain = {
                             when (g.mode) {
                                 com.example.model.GameMode.BOT -> vm.startBotGame(g.playerColor)
+                                com.example.model.GameMode.OFFLINE_BOT -> vm.startOfflineBotGame(g.playerColor)
                                 com.example.model.GameMode.LEARN -> vm.startLearnGame()
                                 com.example.model.GameMode.PUZZLE -> vm.retryCurrentPuzzle()
                                 com.example.model.GameMode.ONLINE -> vm.closeGame()
@@ -148,6 +152,19 @@ fun BotMatApp(vm: BotMatViewModel = viewModel()) {
                         onNextPuzzle = vm::startNextPuzzle,
                         onRetryPuzzle = vm::retryCurrentPuzzle,
                         onHintPuzzle = vm::showPuzzleHint
+                    )
+                }
+                isBotSetupOpen -> {
+                    BotSetupScreen(
+                        settings = settings,
+                        strings = strings,
+                        onAiBotEloChange = vm::setBotElo,
+                        onOfflineBotEloChange = vm::setOfflineBotElo,
+                        onAiBotAvatarSave = vm::updateBotAvatar,
+                        onOfflineBotAvatarSave = vm::updateOfflineBotAvatar,
+                        onStartAiBotMatch = vm::startBotGame,
+                        onStartOfflineBotMatch = vm::startOfflineBotGame,
+                        onBack = vm::closeBotSetup
                     )
                 }
                 isOnlineOpen -> {
@@ -167,9 +184,7 @@ fun BotMatApp(vm: BotMatViewModel = viewModel()) {
                         MainTab.HOME -> HomeScreen(
                             settings = settings,
                             strings = strings,
-                            onBotEloChange = vm::setBotElo,
-                            onBotAvatarSave = vm::updateBotAvatar,
-                            onStartBotMatch = vm::startBotGame,
+                            onOpenBotSetup = vm::openBotSetup,
                             onStartOnlineMatch = vm::openOnlineMatchmaking
                         )
                         MainTab.PUZZLE -> PuzzleScreen(

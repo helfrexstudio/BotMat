@@ -33,6 +33,11 @@ data class LocalizedStrings(
     val homeGreeting: String,
     val playWithBots: String,
     val playWithBotsDesc: String,
+    val botTabAi: String,
+    val botTabOffline: String,
+    val aiBotTabDesc: String,
+    val offlineBotTabDesc: String,
+    val offlineBadgeLabel: String,
     val playOnline: String,
     val playOnlineDesc: String,
     val tapToCustomizeAvatar: String,
@@ -177,7 +182,13 @@ object Strings {
         connectionFailed = "Connection failed. Check your key or network.", enterValidKey = "Please enter an API key first.",
         securityHint = "Your key stays stored locally on your device.",
         homeGreeting = "Ready for a match?", playWithBots = "Play with Bots",
-        playWithBotsDesc = "Customize your rival & Elo (1–2500)", playOnline = "Play Online",
+        playWithBotsDesc = "AI & offline pre-trained bots (1–2500 Elo)",
+        botTabAi = "AI",
+        botTabOffline = "BOT",
+        aiBotTabDesc = "AI-powered bot with smart commentary via your API.",
+        offlineBotTabDesc = "Pre-trained offline bot — works even without internet.",
+        offlineBadgeLabel = "OFFLINE BOT",
+        playOnline = "Play Online",
         playOnlineDesc = "Global serverless match across countries", tapToCustomizeAvatar = "Tap avatar to customize",
         customizeAvatarBtn = "Customize Avatar",
         botEloLabel = "Bot Elo", startMatch = "Play", chooseSide = "Play as", sideWhite = "White",
@@ -258,9 +269,50 @@ object Strings {
         coachName = { when (it) { CoachType.MAN -> "Viktor"; CoachType.YOUNG_MAN -> "Deniz"; CoachType.WOMAN -> "Elena"; CoachType.YOUNG_WOMAN -> "Sofia" } },
         coachRole = { when (it) { CoachType.MAN -> "Senior Master"; CoachType.YOUNG_MAN -> "Young Tactician"; CoachType.WOMAN -> "Grandmaster"; CoachType.YOUNG_WOMAN -> "Rising Star" } },
         badgeName = { when (it) { MoveBadge.BOOK -> "Book"; MoveBadge.BRILLIANT -> "Brilliant"; MoveBadge.GOOD -> "Good"; MoveBadge.NORMAL -> "Normal"; MoveBadge.MISTAKE -> "Mistake"; MoveBadge.BLUNDER -> "Blunder" } },
-        hairName = { when (it) { HairStyle.SHORT -> "Short"; HairStyle.CURLY -> "Curly"; HairStyle.SPIKY -> "Spiky"; HairStyle.SIDE_PART -> "Side Part"; HairStyle.LONG -> "Long"; HairStyle.BOB -> "Bob"; HairStyle.PONYTAIL -> "Ponytail"; HairStyle.BUN -> "Bun"; HairStyle.WAVES -> "Waves"; HairStyle.BALD -> "Bald" } },
+        hairName = {
+            when (it) {
+                HairStyle.SHORT -> "Short"
+                HairStyle.CURLY -> "Curly"
+                HairStyle.SPIKY -> "Spiky"
+                HairStyle.SIDE_PART -> "Side Part"
+                HairStyle.BUZZ -> "Buzz"
+                HairStyle.POMPADOUR -> "Pompadour"
+                HairStyle.FADE -> "Fade"
+                HairStyle.AFRO -> "Afro"
+                HairStyle.SLICK_BACK -> "Slick"
+                HairStyle.BALD -> "Bald"
+                HairStyle.LONG -> "Long"
+                HairStyle.BOB -> "Bob"
+                HairStyle.PONYTAIL -> "Ponytail"
+                HairStyle.BUN -> "Bun"
+                HairStyle.WAVES -> "Waves"
+                HairStyle.CURLY_LONG -> "Curly Long"
+                HairStyle.BRAIDS -> "Braids"
+                HairStyle.PIXIE -> "Pixie"
+                HairStyle.BANGS -> "Bangs"
+                HairStyle.SPACE_BUNS -> "Twin Buns"
+            }
+        },
         eyeName = { when (it) { EyeStyle.ROUND -> "Round"; EyeStyle.ALMOND -> "Almond"; EyeStyle.DETERMINED -> "Sharp"; EyeStyle.HAPPY -> "Happy"; EyeStyle.SERIOUS -> "Calm"; EyeStyle.WIDE -> "Wide" } },
-        accessoryName = { when (it) { AccessoryStyle.NONE -> "None"; AccessoryStyle.GLASSES -> "Glasses"; AccessoryStyle.SUNGLASSES -> "Shades"; AccessoryStyle.CAP -> "Cap"; AccessoryStyle.HEADSET -> "Headset"; AccessoryStyle.BOW -> "Bow"; AccessoryStyle.CROWN -> "Crown"; AccessoryStyle.SCARF -> "Scarf" } },
+        accessoryName = {
+            when (it) {
+                AccessoryStyle.NONE -> "None"
+                AccessoryStyle.GLASSES -> "Glasses"
+                AccessoryStyle.ROUND_GLASSES -> "Round"
+                AccessoryStyle.SUNGLASSES -> "Shades"
+                AccessoryStyle.AVIATORS -> "Aviator"
+                AccessoryStyle.CAP -> "Cap"
+                AccessoryStyle.BEANIE -> "Beanie"
+                AccessoryStyle.FEDORA -> "Fedora"
+                AccessoryStyle.HEADSET -> "Headset"
+                AccessoryStyle.CROWN -> "Crown"
+                AccessoryStyle.SCARF -> "Scarf"
+                AccessoryStyle.TIE -> "Tie"
+                AccessoryStyle.BOW -> "Bow"
+                AccessoryStyle.EARRINGS -> "Earrings"
+                AccessoryStyle.HEADBAND -> "Headband"
+            }
+        },
         difficultyName = { when (it) { PuzzleDifficulty.EASY -> "Easy"; PuzzleDifficulty.MEDIUM -> "Medium"; PuzzleDifficulty.HARD -> "Hard"; PuzzleDifficulty.BRILLIANT -> "Brilliant" } },
         genderName = { if (it == AvatarGender.MALE) "Male" else "Female" },
         aboutSectionTitle = "About",
@@ -279,7 +331,13 @@ object Strings {
         connectionFailed = "Bağlantı başarısız. Anahtarı veya interneti kontrol et.", enterValidKey = "Lütfen önce bir API anahtarı gir.",
         securityHint = "Anahtarın yalnızca cihazında saklanır.",
         homeGreeting = "Maça hazır mısın?", playWithBots = "Botlarla Oyna",
-        playWithBotsDesc = "Bot avatarını ve Elo'sunu ayarla (1–2500)", playOnline = "Online Oyna",
+        playWithBotsDesc = "Yapay zeka ve internetsiz botlar (1–2500 Elo)",
+        botTabAi = "AI",
+        botTabOffline = "BOT",
+        aiBotTabDesc = "API anahtarınla konuşan ve oynayan yapay zeka botu.",
+        offlineBotTabDesc = "Önceden eğitilmiş bot — internetsiz de çalışır.",
+        offlineBadgeLabel = "İNTERNETSİZ BOT",
+        playOnline = "Online Oyna",
         playOnlineDesc = "Ülkeler arası sunucusuz eşleşme", tapToCustomizeAvatar = "Düzenlemek için avatara dokun",
         customizeAvatarBtn = "Avatarı Özelleştir",
         botEloLabel = "Bot Elo", startMatch = "Oyna", chooseSide = "Taraf seç", sideWhite = "Beyaz",
@@ -360,9 +418,50 @@ object Strings {
         coachName = { when (it) { CoachType.MAN -> "Viktor"; CoachType.YOUNG_MAN -> "Deniz"; CoachType.WOMAN -> "Elena"; CoachType.YOUNG_WOMAN -> "Sofia" } },
         coachRole = { when (it) { CoachType.MAN -> "Erkek Antrenör"; CoachType.YOUNG_MAN -> "Genç Erkek"; CoachType.WOMAN -> "Kadın Antrenör"; CoachType.YOUNG_WOMAN -> "Genç Kadın" } },
         badgeName = { when (it) { MoveBadge.BOOK -> "Kitap"; MoveBadge.BRILLIANT -> "Brilliant"; MoveBadge.GOOD -> "İyi"; MoveBadge.NORMAL -> "Normal"; MoveBadge.MISTAKE -> "Kötü"; MoveBadge.BLUNDER -> "Çok Kötü" } },
-        hairName = { when (it) { HairStyle.SHORT -> "Kısa"; HairStyle.CURLY -> "Kıvırcık"; HairStyle.SPIKY -> "Dikenli"; HairStyle.SIDE_PART -> "Yandan"; HairStyle.LONG -> "Uzun"; HairStyle.BOB -> "Küt"; HairStyle.PONYTAIL -> "At Kuyruğu"; HairStyle.BUN -> "Topuz"; HairStyle.WAVES -> "Dalgalı"; HairStyle.BALD -> "Kel" } },
+        hairName = {
+            when (it) {
+                HairStyle.SHORT -> "Kısa"
+                HairStyle.CURLY -> "Kıvırcık"
+                HairStyle.SPIKY -> "Dikenli"
+                HairStyle.SIDE_PART -> "Yandan"
+                HairStyle.BUZZ -> "Subay"
+                HairStyle.POMPADOUR -> "Hacimli"
+                HairStyle.FADE -> "Fade"
+                HairStyle.AFRO -> "Afro"
+                HairStyle.SLICK_BACK -> "Arkaya"
+                HairStyle.BALD -> "Kel"
+                HairStyle.LONG -> "Uzun"
+                HairStyle.BOB -> "Küt"
+                HairStyle.PONYTAIL -> "At Kuyruğu"
+                HairStyle.BUN -> "Topuz"
+                HairStyle.WAVES -> "Dalgalı"
+                HairStyle.CURLY_LONG -> "Bukleli"
+                HairStyle.BRAIDS -> "Örgülü"
+                HairStyle.PIXIE -> "Pixie"
+                HairStyle.BANGS -> "Kaküllü"
+                HairStyle.SPACE_BUNS -> "Çift Topuz"
+            }
+        },
         eyeName = { when (it) { EyeStyle.ROUND -> "Yuvarlak"; EyeStyle.ALMOND -> "Badem"; EyeStyle.DETERMINED -> "Keskin"; EyeStyle.HAPPY -> "Gülen"; EyeStyle.SERIOUS -> "Sakin"; EyeStyle.WIDE -> "İri" } },
-        accessoryName = { when (it) { AccessoryStyle.NONE -> "Yok"; AccessoryStyle.GLASSES -> "Gözlük"; AccessoryStyle.SUNGLASSES -> "Güneş Gözlüğü"; AccessoryStyle.CAP -> "Şapka"; AccessoryStyle.HEADSET -> "Kulaklık"; AccessoryStyle.BOW -> "Fiyonk"; AccessoryStyle.CROWN -> "Taç"; AccessoryStyle.SCARF -> "Atkı" } },
+        accessoryName = {
+            when (it) {
+                AccessoryStyle.NONE -> "Yok"
+                AccessoryStyle.GLASSES -> "Gözlük"
+                AccessoryStyle.ROUND_GLASSES -> "Daire Göz."
+                AccessoryStyle.SUNGLASSES -> "Güneş Göz."
+                AccessoryStyle.AVIATORS -> "Pilot Göz."
+                AccessoryStyle.CAP -> "Şapka"
+                AccessoryStyle.BEANIE -> "Bere"
+                AccessoryStyle.FEDORA -> "Fötr"
+                AccessoryStyle.HEADSET -> "Kulaklık"
+                AccessoryStyle.CROWN -> "Taç"
+                AccessoryStyle.SCARF -> "Atkı"
+                AccessoryStyle.TIE -> "Kravat"
+                AccessoryStyle.BOW -> "Fiyonk"
+                AccessoryStyle.EARRINGS -> "Küpe"
+                AccessoryStyle.HEADBAND -> "Bandana"
+            }
+        },
         difficultyName = { when (it) { PuzzleDifficulty.EASY -> "Kolay"; PuzzleDifficulty.MEDIUM -> "Orta"; PuzzleDifficulty.HARD -> "Zor"; PuzzleDifficulty.BRILLIANT -> "Brilliant" } },
         genderName = { if (it == AvatarGender.MALE) "Erkek" else "Kadın" },
         aboutSectionTitle = "Hakkında",
@@ -381,7 +480,13 @@ object Strings {
         connectionFailed = "Ошибка подключения. Проверьте ключ или сеть.", enterValidKey = "Сначала введите API ключ.",
         securityHint = "Ключ хранится только на вашем устройстве.",
         homeGreeting = "Готовы к партии?", playWithBots = "Игра с ботами",
-        playWithBotsDesc = "Настройте аватар и Elo (1–2500)", playOnline = "Играть онлайн",
+        playWithBotsDesc = "ИИ и офлайн-боты (1–2500 Elo)",
+        botTabAi = "AI",
+        botTabOffline = "BOT",
+        aiBotTabDesc = "ИИ-бот с комментариями через ваш API.",
+        offlineBotTabDesc = "Обученный офлайн-бот — работает без интернета.",
+        offlineBadgeLabel = "ОФЛАЙН БОТ",
+        playOnline = "Играть онлайн",
         playOnlineDesc = "Глобальный матч без своего сервера", tapToCustomizeAvatar = "Нажмите на аватар для настройки",
         customizeAvatarBtn = "Изменить аватар",
         botEloLabel = "Elo бота", startMatch = "Играть", chooseSide = "Цвет фигур", sideWhite = "Белые",
@@ -462,9 +567,50 @@ object Strings {
         coachName = { when (it) { CoachType.MAN -> "Виктор"; CoachType.YOUNG_MAN -> "Денис"; CoachType.WOMAN -> "Елена"; CoachType.YOUNG_WOMAN -> "София" } },
         coachRole = { when (it) { CoachType.MAN -> "Мужчина"; CoachType.YOUNG_MAN -> "Молодой парень"; CoachType.WOMAN -> "Женщина"; CoachType.YOUNG_WOMAN -> "Девушка" } },
         badgeName = { when (it) { MoveBadge.BOOK -> "Книга"; MoveBadge.BRILLIANT -> "Блестящий"; MoveBadge.GOOD -> "Хороший"; MoveBadge.NORMAL -> "Обычный"; MoveBadge.MISTAKE -> "Ошибка"; MoveBadge.BLUNDER -> "Зевок" } },
-        hairName = { when (it) { HairStyle.SHORT -> "Короткие"; HairStyle.CURLY -> "Кудрявые"; HairStyle.SPIKY -> "Ёжик"; HairStyle.SIDE_PART -> "Набок"; HairStyle.LONG -> "Длинные"; HairStyle.BOB -> "Каре"; HairStyle.PONYTAIL -> "Хвост"; HairStyle.BUN -> "Пучок"; HairStyle.WAVES -> "Волны"; HairStyle.BALD -> "Лысый" } },
+        hairName = {
+            when (it) {
+                HairStyle.SHORT -> "Короткие"
+                HairStyle.CURLY -> "Кудрявые"
+                HairStyle.SPIKY -> "Ёжик"
+                HairStyle.SIDE_PART -> "Набок"
+                HairStyle.BUZZ -> "Бокс"
+                HairStyle.POMPADOUR -> "Помпадур"
+                HairStyle.FADE -> "Фейд"
+                HairStyle.AFRO -> "Афро"
+                HairStyle.SLICK_BACK -> "Назад"
+                HairStyle.BALD -> "Лысый"
+                HairStyle.LONG -> "Длинные"
+                HairStyle.BOB -> "Каре"
+                HairStyle.PONYTAIL -> "Хвост"
+                HairStyle.BUN -> "Пучок"
+                HairStyle.WAVES -> "Волны"
+                HairStyle.CURLY_LONG -> "Локоны"
+                HairStyle.BRAIDS -> "Косы"
+                HairStyle.PIXIE -> "Пикси"
+                HairStyle.BANGS -> "Чёлка"
+                HairStyle.SPACE_BUNS -> "Два пучка"
+            }
+        },
         eyeName = { when (it) { EyeStyle.ROUND -> "Круглые"; EyeStyle.ALMOND -> "Миндаль"; EyeStyle.DETERMINED -> "Строгие"; EyeStyle.HAPPY -> "Весёлые"; EyeStyle.SERIOUS -> "Спокойные"; EyeStyle.WIDE -> "Широкие" } },
-        accessoryName = { when (it) { AccessoryStyle.NONE -> "Нет"; AccessoryStyle.GLASSES -> "Очки"; AccessoryStyle.SUNGLASSES -> "Солнечные"; AccessoryStyle.CAP -> "Кепка"; AccessoryStyle.HEADSET -> "Наушники"; AccessoryStyle.BOW -> "Бант"; AccessoryStyle.CROWN -> "Корона"; AccessoryStyle.SCARF -> "Шарф" } },
+        accessoryName = {
+            when (it) {
+                AccessoryStyle.NONE -> "Нет"
+                AccessoryStyle.GLASSES -> "Очки"
+                AccessoryStyle.ROUND_GLASSES -> "Круглые"
+                AccessoryStyle.SUNGLASSES -> "Тёмные"
+                AccessoryStyle.AVIATORS -> "Авиаторы"
+                AccessoryStyle.CAP -> "Кепка"
+                AccessoryStyle.BEANIE -> "Шапка"
+                AccessoryStyle.FEDORA -> "Шляпа"
+                AccessoryStyle.HEADSET -> "Наушники"
+                AccessoryStyle.CROWN -> "Корона"
+                AccessoryStyle.SCARF -> "Шарф"
+                AccessoryStyle.TIE -> "Галстук"
+                AccessoryStyle.BOW -> "Бант"
+                AccessoryStyle.EARRINGS -> "Серьги"
+                AccessoryStyle.HEADBAND -> "Ободок"
+            }
+        },
         difficultyName = { when (it) { PuzzleDifficulty.EASY -> "Лёгкие"; PuzzleDifficulty.MEDIUM -> "Средние"; PuzzleDifficulty.HARD -> "Сложные"; PuzzleDifficulty.BRILLIANT -> "Блестящие" } },
         genderName = { if (it == AvatarGender.MALE) "Мужской" else "Женский" },
         aboutSectionTitle = "О приложении",

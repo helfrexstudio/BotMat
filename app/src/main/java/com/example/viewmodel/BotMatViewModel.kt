@@ -94,6 +94,9 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
     private val _isOnlineScreenOpen = MutableStateFlow(false)
     val isOnlineScreenOpen: StateFlow<Boolean> = _isOnlineScreenOpen.asStateFlow()
 
+    private val _isBotSetupOpen = MutableStateFlow(false)
+    val isBotSetupOpen: StateFlow<Boolean> = _isBotSetupOpen.asStateFlow()
+
     private val _localCountryCode = MutableStateFlow(CountryDetector.detectCountryCode(application))
     val localCountryCode: StateFlow<String> = _localCountryCode.asStateFlow()
 
@@ -162,7 +165,9 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
     fun setBoardTheme(theme: BoardTheme) { saveSettings(_settings.value.copy(boardTheme = theme)) }
     fun setCoach(coach: CoachType) { saveSettings(_settings.value.copy(selectedCoach = coach)) }
     fun setBotElo(elo: Int) { saveSettings(_settings.value.copy(botElo = elo.coerceIn(1, 2500))) }
+    fun setOfflineBotElo(elo: Int) { saveSettings(_settings.value.copy(offlineBotElo = elo.coerceIn(1, 2500))) }
     fun updateBotAvatar(avatar: AvatarConfig) { saveSettings(_settings.value.copy(botAvatar = avatar)) }
+    fun updateOfflineBotAvatar(avatar: AvatarConfig) { saveSettings(_settings.value.copy(offlineBotAvatar = avatar)) }
     fun updateCoachAvatar(coach: CoachType, avatar: AvatarConfig) {
         val map = _settings.value.coachAvatars.toMutableMap(); map[coach] = avatar; saveSettings(_settings.value.copy(coachAvatars = map))
     }
@@ -170,6 +175,9 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
     fun toggleThreats(enabled: Boolean) { saveSettings(_settings.value.copy(showThreats = enabled)); refreshArrows() }
     fun toggleMoveSymbols(enabled: Boolean) { saveSettings(_settings.value.copy(showMoveSymbols = enabled)) }
     fun setGearDialogVisible(visible: Boolean) { _activeGame.update { it?.copy(showGearDialog = visible) } }
+
+    fun openBotSetup() { _isBotSetupOpen.value = true }
+    fun closeBotSetup() { _isBotSetupOpen.value = false }
 
     fun openOnlineMatchmaking() {
         refreshCountryCode()
@@ -223,6 +231,7 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
 
     fun startBotGame(selectedSide: PieceColor?) {
         aiJob?.cancel()
+        _isBotSetupOpen.value = false
         movesSinceLastBotComment = 0
         lastCommentText = ""
         val cfg = _settings.value; val s = Strings.of(cfg.language)
@@ -233,6 +242,21 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
         )
         refreshArrows()
         if (playerColor == PieceColor.BLACK) triggerAiTurn(null, null, false, false, false, false)
+    }
+
+    fun startOfflineBotGame(selectedSide: PieceColor?) {
+        aiJob?.cancel()
+        _isBotSetupOpen.value = false
+        movesSinceLastBotComment = 0
+        lastCommentText = ""
+        val cfg = _settings.value; val s = Strings.of(cfg.language)
+        val playerColor = selectedSide ?: if (Random.nextBoolean()) PieceColor.WHITE else PieceColor.BLACK
+        _activeGame.value = ActiveGameUiState(
+            mode = GameMode.OFFLINE_BOT, chessState = ChessEngine.initialState(), playerColor = playerColor,
+            speechMessage = s.botDefaultGreeting, speechSubtitle = "${s.offlineBadgeLabel} • Elo ${cfg.offlineBotElo}"
+        )
+        refreshArrows()
+        if (playerColor == PieceColor.BLACK) triggerOfflineBotTurn(null, false, false, false, false)
     }
 
     fun startLearnGame() {
@@ -302,6 +326,24 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun onPieceDragged(from: Int, to: Int) {
+        val game = _activeGame.value ?: return
+        if (game.isGameOver || game.isAiThinking || game.pendingPromotion != null || game.puzzleSolved) return
+        if (game.chessState.sideToMove != game.playerColor) return
+        if (game.chessState.board[from] == 0 || game.chessState.colorAt(from) != game.playerColor) return
+        val legalTargets = ChessEngine.legalMovesFrom(game.chessState, from).map { it.to }.toSet()
+        if (to !in legalTargets) {
+            // Illegal drop: piece snaps back visually, player keeps their turn!
+            return
+        }
+        val isPromo = game.chessState.typeAt(from) == PieceType.PAWN && ChessEngine.rowOf(to).let { it == 0 || it == 7 }
+        if (isPromo) {
+            _activeGame.value = game.copy(pendingPromotion = PendingPromotion(from, to, game.playerColor), selectedSquare = null, legalTargets = emptySet())
+        } else {
+            executePlayerMove(ChessMove(from, to))
+        }
+    }
+
     fun confirmPromotion(type: PieceType) {
         val game = _activeGame.value ?: return
         val pending = game.pendingPromotion ?: return
@@ -340,8 +382,11 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
             isAiThinking = !applied.isGameOver
         )
         if (!applied.isGameOver) {
-            if (game.mode == GameMode.LEARN) triggerLearnCoachTurn(applied, badge, bestSan, ChessEngine.detectOpeningName(newHistory), newHistory)
-            else triggerAiTurn(applied.san, badge, applied.isEnPassant, applied.isCastleKingSide || applied.isCastleQueenSide, applied.isPromotion, applied.isCheck)
+            when (game.mode) {
+                GameMode.LEARN -> triggerLearnCoachTurn(applied, badge, bestSan, ChessEngine.detectOpeningName(newHistory), newHistory)
+                GameMode.OFFLINE_BOT -> triggerOfflineBotTurn(badge, applied.isEnPassant, applied.isCastleKingSide || applied.isCastleQueenSide, applied.isPromotion, applied.isCheck)
+                else -> triggerAiTurn(applied.san, badge, applied.isEnPassant, applied.isCastleKingSide || applied.isCastleQueenSide, applied.isPromotion, applied.isCheck)
+            }
         }
     }
 
@@ -442,6 +487,67 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     lastCommentText = chosen
                     chosen
+                }
+            }
+            _activeGame.value = latest.copy(
+                chessState = applied.newState,
+                lastMove = applied.move.from to applied.move.to,
+                sanHistory = latest.sanHistory + applied.san,
+                isAiThinking = false,
+                isGameOver = applied.isGameOver,
+                gameOverMessage = overMsg,
+                speechMessage = botComment
+            )
+            refreshArrows()
+        }
+    }
+
+    private fun triggerOfflineBotTurn(
+        lastBadge: MoveBadge?,
+        isEnPassant: Boolean,
+        isCastle: Boolean,
+        isPromo: Boolean,
+        isCheck: Boolean
+    ) {
+        aiJob?.cancel()
+        aiJob = viewModelScope.launch {
+            val game = _activeGame.value ?: return@launch
+            val cfg = _settings.value; val s = Strings.of(cfg.language)
+            val chosenMove = withContext(Dispatchers.Default) {
+                ChessEngine.pickOfflineTrainedMove(game.chessState, cfg.offlineBotElo)
+            }
+            if (chosenMove == null) {
+                _activeGame.update { it?.copy(isAiThinking = false) }
+                return@launch
+            }
+            delay(320)
+            val latest = _activeGame.value ?: return@launch
+            val applied = ChessEngine.applyMove(latest.chessState, chosenMove) ?: return@launch
+            val overMsg = computeGameOverMessage(applied, latest.playerColor, s)
+
+            val isNotableEvent = isEnPassant || isCastle || isPromo || isCheck ||
+                lastBadge == MoveBadge.BRILLIANT || lastBadge == MoveBadge.BLUNDER
+            val shouldComment = isNotableEvent || movesSinceLastBotComment >= 2 || Random.nextFloat() < 0.28f
+
+            val botComment = when {
+                overMsg != null -> overMsg
+                !shouldComment -> {
+                    movesSinceLastBotComment++
+                    ""
+                }
+                else -> {
+                    movesSinceLastBotComment = 0
+                    if (lastBadge != null || isNotableEvent) {
+                        buildFallbackFeedback(
+                            s = s,
+                            badge = lastBadge ?: MoveBadge.NORMAL,
+                            bestSan = null,
+                            isEnPassant = isEnPassant,
+                            isCastle = isCastle,
+                            isPromo = isPromo,
+                            isCheck = isCheck
+                        )
+                    } else ""
                 }
             }
             _activeGame.value = latest.copy(

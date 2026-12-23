@@ -104,7 +104,7 @@ fun PuzzleScreen(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("${item.id}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 if (item.isBrilliant) Text("!!", style = MaterialTheme.typography.labelSmall, color = Color(0xFF14B8C4), fontWeight = FontWeight.Bold)
-                                else if (item.solutionUci.size >= 3) Text("2M", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                else if (item.solutionUci.size >= 3) Text("${(item.solutionUci.size + 1) / 2}M", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (isSolved) Icon(Icons.Filled.CheckCircle, null, tint = accentColor, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(14.dp))
                         }

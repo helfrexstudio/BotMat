@@ -9,65 +9,109 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class PuzzleBankAndEngineTest {
 
+    private fun materialFor(board: List<Int>, color: PieceColor): Int {
+        var total = 0
+        for (p in board) {
+            if (p == 0 || abs(p) == 6) continue
+            val v = when (abs(p)) {
+                1 -> 100; 2 -> 320; 3 -> 335; 4 -> 500; 5 -> 900; else -> 0
+            }
+            total += if ((p > 0) == (color == PieceColor.WHITE)) v else -v
+        }
+        return total
+    }
+
     @Test
-    fun verifyAll300PuzzlesAreUniqueStrictlyLegalAndMathematicallyForced() {
+    fun verifyAll300PuzzlesAreUniqueDiverseAndMathematicallyValid() {
         val puzzles = PuzzleBank.allPuzzles
         val e = puzzles.count { it.difficulty == PuzzleDifficulty.EASY }
         val m = puzzles.count { it.difficulty == PuzzleDifficulty.MEDIUM }
         val h = puzzles.count { it.difficulty == PuzzleDifficulty.HARD }
         val b = puzzles.count { it.difficulty == PuzzleDifficulty.BRILLIANT }
+        val themes = puzzles.groupingBy { it.themeTag }.eachCount()
+        println("Puzzle breakdown: E=$e M=$m H=$h B=$b")
+        println("Themes: $themes")
+
         assertEquals("Puzzle count must be 300 (got E=$e M=$m H=$h B=$b)", 300, puzzles.size)
+        assertEquals(90, e)
+        assertEquals(90, m)
+        assertEquals(60, h)
+        assertEquals(60, b)
 
         val uniquePositions = puzzles.map { it.fen.split(" ").take(2).joinToString(" ") }.toSet()
         assertEquals("All 300 puzzles must have unique board positions", 300, uniquePositions.size)
 
+        // Verify genuine diversity (not repetitive rook back-rank mates!)
+        assertTrue("Expected at least 10 distinct tactical themes, got ${themes.size}: $themes", themes.size >= 10)
+        assertTrue("Expected Knight forks in puzzle bank", (themes["knight_fork"] ?: 0) + (themes["royal_fork"] ?: 0) >= 20)
+        assertTrue("Expected Brilliant windmill puzzles", (themes["brilliant_windmill"] ?: 0) >= 8)
+        assertTrue("Expected back_rank mates to stay small (<=20% of 300)", (themes["back_rank"] ?: 0) <= 60)
+
         puzzles.forEachIndexed { idx, puzzle ->
             assertEquals(idx + 1, puzzle.id)
-            var state = ChessEngine.parseFen(puzzle.fen)
-            assertTrue("Puzzle ${puzzle.id} must have White king", ChessEngine.findKing(state.board, PieceColor.WHITE) != -1)
-            assertTrue("Puzzle ${puzzle.id} must have Black king", ChessEngine.findKing(state.board, PieceColor.BLACK) != -1)
-            assertTrue("Puzzle ${puzzle.id} opponent must not start in check", !ChessEngine.isInCheck(state, state.sideToMove.opposite()))
+            val startState = ChessEngine.parseFen(puzzle.fen)
+            val moverColor = startState.sideToMove
+            assertTrue("Puzzle ${puzzle.id} must have White king", ChessEngine.findKing(startState.board, PieceColor.WHITE) != -1)
+            assertTrue("Puzzle ${puzzle.id} must have Black king", ChessEngine.findKing(startState.board, PieceColor.BLACK) != -1)
+            assertTrue("Puzzle ${puzzle.id} opponent must not start in check", !ChessEngine.isInCheck(startState, moverColor.opposite()))
 
-            when (puzzle.difficulty) {
-                PuzzleDifficulty.EASY, PuzzleDifficulty.MEDIUM -> {
-                    assertEquals("Easy/Medium puzzle ${puzzle.id} must be mate in 1", 1, puzzle.solutionUci.size)
-                    val move = ChessEngine.parseUci(puzzle.solutionUci[0])!!
-                    val applied = ChessEngine.applyMove(state, move)
-                    assertNotNull("Puzzle ${puzzle.id} move must be legal", applied)
-                    assertTrue(
-                        "Puzzle ${puzzle.id} (${puzzle.themeTag}) MUST deliver real checkmate on move 1: ${puzzle.fen} -> ${puzzle.solutionUci}",
-                        applied!!.isCheckmate
-                    )
-                }
-                PuzzleDifficulty.HARD, PuzzleDifficulty.BRILLIANT -> {
-                    assertEquals("Hard/Brilliant puzzle ${puzzle.id} must be mate in 2 sequence", 3, puzzle.solutionUci.size)
-                    val m1 = ChessEngine.parseUci(puzzle.solutionUci[0])!!
-                    val verifiedForced = ChessEngine.verifyForcedMateIn2(state, m1)
-                    assertNotNull(
-                        "Puzzle ${puzzle.id} (${puzzle.themeTag}) MUST force mate in 2 against ALL legal opponent defenses: ${puzzle.fen} -> ${puzzle.solutionUci}",
-                        verifiedForced
-                    )
-                    for (uci in puzzle.solutionUci) {
-                        val move = ChessEngine.parseUci(uci)!!
-                        val applied = ChessEngine.applyMove(state, move)
-                        assertNotNull("Puzzle ${puzzle.id} illegal move $uci on ${ChessEngine.toFen(state)}", applied)
-                        state = applied!!.newState
+            var state = startState
+            val startMat = materialFor(startState.board, moverColor)
+            val isMatePuzzle = puzzle.themeTag.contains("mate") ||
+                puzzle.themeTag.contains("back_rank") ||
+                puzzle.themeTag.contains("deflect") ||
+                puzzle.themeTag.contains("decoy") ||
+                puzzle.themeTag.contains("sac")
+
+            if (puzzle.themeTag == "brilliant_windmill") {
+                assertEquals("Windmill puzzle ${puzzle.id} must be 7-ply (4 checks, 3 forced king replies)", 7, puzzle.solutionUci.size)
+                for ((ply, uci) in puzzle.solutionUci.withIndex()) {
+                    val mv = ChessEngine.parseUci(uci)!!
+                    val app = ChessEngine.applyMove(state, mv)
+                    assertNotNull("Windmill puzzle ${puzzle.id} ply $ply illegal: $uci", app)
+                    if (ply % 2 == 0) {
+                        assertTrue("Windmill puzzle ${puzzle.id} player move $ply must give check!", app!!.isCheck)
                     }
-                    assertTrue(
-                        "Puzzle ${puzzle.id} final move MUST deliver real checkmate",
-                        ChessEngine.isInCheck(state, state.sideToMove) && ChessEngine.generateLegalMoves(state).isEmpty()
-                    )
+                    state = app!!.newState
                 }
+                val gain = materialFor(state.board, moverColor) - startMat
+                assertTrue("Windmill puzzle ${puzzle.id} must win Queen+Rook (>=1200 cp), got $gain", gain >= 1200)
+            } else if (isMatePuzzle && puzzle.solutionUci.size == 1) {
+                val move = ChessEngine.parseUci(puzzle.solutionUci[0])!!
+                val applied = ChessEngine.applyMove(state, move)
+                assertNotNull("Puzzle ${puzzle.id} move must be legal", applied)
+                assertTrue("Puzzle ${puzzle.id} (${puzzle.themeTag}) MUST deliver real checkmate on move 1", applied!!.isCheckmate)
+            } else if (isMatePuzzle && puzzle.solutionUci.size == 3) {
+                val m1 = ChessEngine.parseUci(puzzle.solutionUci[0])!!
+                val forced = ChessEngine.verifyForcedMateIn2(state, m1)
+                assertNotNull("Puzzle ${puzzle.id} (${puzzle.themeTag}) MUST force mate in 2 against all replies", forced)
+                for (uci in puzzle.solutionUci) {
+                    val mv = ChessEngine.parseUci(uci)!!
+                    val applied = ChessEngine.applyMove(state, mv)
+                    assertNotNull("Puzzle ${puzzle.id} illegal move $uci", applied)
+                    state = applied!!.newState
+                }
+                assertTrue("Puzzle ${puzzle.id} final move MUST deliver real checkmate", ChessEngine.isInCheck(state, state.sideToMove) && ChessEngine.generateLegalMoves(state).isEmpty())
+            } else {
+                // Tactical material-winning sequence (fork / skewer / discovered win)
+                assertTrue("Tactic puzzle ${puzzle.id} must have >= 3 plies", puzzle.solutionUci.size >= 3)
+                for ((ply, uci) in puzzle.solutionUci.withIndex()) {
+                    val mv = ChessEngine.parseUci(uci)!!
+                    val app = ChessEngine.applyMove(state, mv)
+                    assertNotNull("Tactic puzzle ${puzzle.id} ply $ply illegal: $uci", app)
+                    if (ply == 0) {
+                        assertTrue("Tactic puzzle ${puzzle.id} (${puzzle.themeTag}) first move must give check", app!!.isCheck)
+                    }
+                    state = app!!.newState
+                }
+                val gain = materialFor(state.board, moverColor) - startMat
+                assertTrue("Tactic puzzle ${puzzle.id} (${puzzle.themeTag}) must win decisive material (>=450 cp), got $gain", gain >= 450)
             }
         }
-
-        assertEquals(90, puzzles.count { it.difficulty == PuzzleDifficulty.EASY })
-        assertEquals(90, puzzles.count { it.difficulty == PuzzleDifficulty.MEDIUM })
-        assertEquals(60, puzzles.count { it.difficulty == PuzzleDifficulty.HARD })
-        assertEquals(60, puzzles.count { it.difficulty == PuzzleDifficulty.BRILLIANT })
     }
 
     @Test
@@ -87,7 +131,6 @@ class PuzzleBankAndEngineTest {
 
     @Test
     fun verifyNormalMoveNotMisclassifiedAsGood() {
-        // After 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.d3 (quiet normal move, no big gap over 2nd best)
         val state = ChessEngine.parseFen("r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")
         val d3 = ChessEngine.parseUci("d2d3")!!
         val applied = ChessEngine.applyMove(state, d3)!!

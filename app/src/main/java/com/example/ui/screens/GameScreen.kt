@@ -58,6 +58,7 @@ fun GameScreen(
     settings: BotMatSettings,
     strings: LocalizedStrings,
     onSquareTap: (Int) -> Unit,
+    onPieceDragMove: (Int, Int) -> Unit,
     onConfirmPromotion: (PieceType) -> Unit,
     onOpenGear: () -> Unit,
     onCloseGear: () -> Unit,
@@ -79,6 +80,7 @@ fun GameScreen(
     // Avatar stays in its TRUE chosen colors; background stays neutral GRAY in dark mode!
     val opponentAvatar = when (game.mode) {
         GameMode.BOT -> settings.botAvatar
+        GameMode.OFFLINE_BOT -> settings.offlineBotAvatar
         GameMode.LEARN, GameMode.PUZZLE -> settings.coachAvatars[settings.selectedCoach] ?: settings.selectedCoach.defaultAvatar
         GameMode.ONLINE -> settings.botAvatar
     }
@@ -236,6 +238,9 @@ fun GameScreen(
                 showMoveBadge = settings.showMoveSymbols && game.mode != GameMode.ONLINE,
                 arrows = if (game.mode == GameMode.ONLINE) emptyList() else game.arrows,
                 onSquareTap = onSquareTap,
+                onPieceDragMove = onPieceDragMove,
+                playerColor = game.playerColor,
+                canInteract = !game.isGameOver && !game.isAiThinking && game.pendingPromotion == null && !game.puzzleSolved,
                 modifier = Modifier.fillMaxWidth()
             )
 

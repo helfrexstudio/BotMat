@@ -27,9 +27,11 @@ class BotMatPreferences(context: Context) {
             val json = prefs.getString("${KEY_COACH_AVATAR_PREFIX}${coach.id}", null)
             if (json != null) decodeAvatar(json, coach.defaultAvatar) else coach.defaultAvatar
         }
+        val defaultSettings = BotMatSettings()
         val botAvatarJson = prefs.getString(KEY_BOT_AVATAR, null)
-        val defaultBot = BotMatSettings().botAvatar
-        val botAvatar = if (botAvatarJson != null) decodeAvatar(botAvatarJson, defaultBot) else defaultBot
+        val botAvatar = if (botAvatarJson != null) decodeAvatar(botAvatarJson, defaultSettings.botAvatar) else defaultSettings.botAvatar
+        val offlineAvatarJson = prefs.getString(KEY_OFFLINE_BOT_AVATAR, null)
+        val offlineBotAvatar = if (offlineAvatarJson != null) decodeAvatar(offlineAvatarJson, defaultSettings.offlineBotAvatar) else defaultSettings.offlineBotAvatar
         return BotMatSettings(
             isOnboarded = prefs.getBoolean(KEY_ONBOARDED, false),
             apiProvider = provider,
@@ -39,7 +41,9 @@ class BotMatPreferences(context: Context) {
             boardTheme = BoardTheme.fromId(prefs.getString(KEY_BOARD_THEME, BoardTheme.GREEN_WHITE.id) ?: "green_white"),
             selectedCoach = CoachType.fromId(prefs.getString(KEY_COACH_TYPE, CoachType.MAN.id) ?: "man"),
             botElo = prefs.getInt(KEY_BOT_ELO, 800).coerceIn(1, 2500),
+            offlineBotElo = prefs.getInt(KEY_OFFLINE_BOT_ELO, 900).coerceIn(1, 2500),
             botAvatar = botAvatar,
+            offlineBotAvatar = offlineBotAvatar,
             coachAvatars = coachAvatars,
             solvedPuzzleIds = solvedIds,
             showSuggestions = prefs.getBoolean(KEY_SHOW_SUGGESTIONS, true),
@@ -59,7 +63,9 @@ class BotMatPreferences(context: Context) {
             .putString(KEY_BOARD_THEME, settings.boardTheme.id)
             .putString(KEY_COACH_TYPE, settings.selectedCoach.id)
             .putInt(KEY_BOT_ELO, settings.botElo.coerceIn(1, 2500))
+            .putInt(KEY_OFFLINE_BOT_ELO, settings.offlineBotElo.coerceIn(1, 2500))
             .putString(KEY_BOT_AVATAR, encodeAvatar(settings.botAvatar))
+            .putString(KEY_OFFLINE_BOT_AVATAR, encodeAvatar(settings.offlineBotAvatar))
             .putStringSet(KEY_SOLVED_PUZZLES, settings.solvedPuzzleIds.map { it.toString() }.toSet())
             .putBoolean(KEY_SHOW_SUGGESTIONS, settings.showSuggestions)
             .putBoolean(KEY_SHOW_THREATS, settings.showThreats)
@@ -79,14 +85,19 @@ class BotMatPreferences(context: Context) {
 
     private fun decodeAvatar(raw: String, fallback: AvatarConfig): AvatarConfig = try {
         val o = JSONObject(raw)
+        val g = AvatarGender.fromId(o.optString("gender", fallback.gender.id))
+        val parsedHair = HairStyle.fromId(o.optString("hairStyle", fallback.hairStyle.id))
+        val validHair = if (parsedHair.gender == g) parsedHair else HairStyle.defaultFor(g)
+        val parsedAcc = AccessoryStyle.fromId(o.optString("accessory", fallback.accessory.id))
+        val validAcc = if (parsedAcc.genderFilter == null || parsedAcc.genderFilter == g) parsedAcc else AccessoryStyle.NONE
         AvatarConfig(
-            gender = AvatarGender.fromId(o.optString("gender", fallback.gender.id)),
+            gender = g,
             skinColorHex = o.optLong("skin", fallback.skinColorHex),
-            hairStyle = HairStyle.fromId(o.optString("hairStyle", fallback.hairStyle.id)),
+            hairStyle = validHair,
             hairColorHex = o.optLong("hairColor", fallback.hairColorHex),
             eyeStyle = EyeStyle.fromId(o.optString("eyeStyle", fallback.eyeStyle.id)),
             eyeColorHex = o.optLong("eyeColor", fallback.eyeColorHex),
-            accessory = AccessoryStyle.fromId(o.optString("accessory", fallback.accessory.id)),
+            accessory = validAcc,
             shirtColorHex = o.optLong("shirt", fallback.shirtColorHex)
         )
     } catch (_: Exception) { fallback }
@@ -100,7 +111,9 @@ class BotMatPreferences(context: Context) {
         private const val KEY_BOARD_THEME = "board_theme"
         private const val KEY_COACH_TYPE = "coach_type"
         private const val KEY_BOT_ELO = "bot_elo"
+        private const val KEY_OFFLINE_BOT_ELO = "offline_bot_elo"
         private const val KEY_BOT_AVATAR = "bot_avatar"
+        private const val KEY_OFFLINE_BOT_AVATAR = "offline_bot_avatar"
         private const val KEY_COACH_AVATAR_PREFIX = "coach_avatar_"
         private const val KEY_SOLVED_PUZZLES = "solved_puzzles"
         private const val KEY_SHOW_SUGGESTIONS = "show_suggestions"

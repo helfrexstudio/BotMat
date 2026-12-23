@@ -4,7 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +21,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +58,7 @@ import com.example.ui.theme.ThreatArrowColor
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 @Composable
@@ -65,6 +73,9 @@ fun InteractiveChessBoard(
     showMoveBadge: Boolean,
     arrows: List<MoveArrow>,
     onSquareTap: (Int) -> Unit,
+    onPieceDragMove: (from: Int, to: Int) -> Unit = { _, _ -> },
+    playerColor: PieceColor = state.sideToMove,
+    canInteract: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val lightSq = Color(boardTheme.lightSquareHex)
@@ -74,23 +85,105 @@ fun InteractiveChessBoard(
     val borderCol = Color(boardTheme.borderHex)
     val checkKingSq = if (ChessEngine.isInCheck(state, state.sideToMove)) ChessEngine.findKing(state.board, state.sideToMove) else -1
 
+    // Drag-and-drop visual state
+    var draggingFromSq by remember { mutableIntStateOf(-1) }
+    var dragFingerOffset by remember { mutableStateOf(Offset.Zero) }
+    var dragHoverSq by remember { mutableIntStateOf(-1) }
+    var dragLegalTargets by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var isDragActive by remember { mutableStateOf(false) }
+
+    val currentState by rememberUpdatedState(state)
+    val currentFlipped by rememberUpdatedState(flipped)
+    val currentPlayerColor by rememberUpdatedState(playerColor)
+    val currentCanInteract by rememberUpdatedState(canInteract)
+    val currentOnSquareTap by rememberUpdatedState(onSquareTap)
+    val currentOnPieceDragMove by rememberUpdatedState(onPieceDragMove)
+
+    val activeLegalTargets = if (draggingFromSq != -1) dragLegalTargets else legalTargets
+    val activeSelectedSq = if (draggingFromSq != -1) draggingFromSq else selectedSquare
+
+    fun offsetToSquare(offset: Offset, boardSize: Float, isFlipped: Boolean): Int {
+        if (offset.x < 0f || offset.y < 0f || offset.x >= boardSize || offset.y >= boardSize) return -1
+        val cell = boardSize / 8f
+        val vc = (offset.x / cell).toInt().coerceIn(0, 7)
+        val vr = (offset.y / cell).toInt().coerceIn(0, 7)
+        return ChessEngine.indexOf(if (isFlipped) 7 - vr else vr, if (isFlipped) 7 - vc else vc)
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(10.dp))
-            .border(2.5.dp, borderCol, RoundedCornerShape(10.dp))
             .testTag("chess_board")
     ) {
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(flipped) {
-                    detectTapGestures { offset ->
-                        val cell = size.width / 8f
-                        val vc = (offset.x / cell).toInt().coerceIn(0, 7)
-                        val vr = (offset.y / cell).toInt().coerceIn(0, 7)
-                        onSquareTap(ChessEngine.indexOf(if (flipped) 7 - vr else vr, if (flipped) 7 - vc else vc))
+                .clip(RoundedCornerShape(10.dp))
+                .border(2.5.dp, borderCol, RoundedCornerShape(10.dp))
+                .pointerInput(Unit) {
+                    val touchSlop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val boardSize = size.width.toFloat()
+                        val st = currentState
+                        val fl = currentFlipped
+                        val downSq = offsetToSquare(down.position, boardSize, fl)
+                        val canLift = currentCanInteract &&
+                            downSq in 0..63 &&
+                            st.sideToMove == currentPlayerColor &&
+                            st.board[downSq] != 0 &&
+                            st.colorAt(downSq) == currentPlayerColor
+
+                        if (canLift) {
+                            val movesFromDown = ChessEngine.legalMovesFrom(st, downSq).map { it.to }.toSet()
+                            draggingFromSq = downSq
+                            dragFingerOffset = down.position
+                            dragHoverSq = downSq
+                            dragLegalTargets = movesFromDown
+                            isDragActive = false
+                        }
+
+                        val startPos = down.position
+                        var movedBeyondSlop = false
+                        var lastPos = down.position
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            lastPos = change.position
+                            if (canLift) {
+                                val dist = hypot((change.position.x - startPos.x).toDouble(), (change.position.y - startPos.y).toDouble())
+                                if (dist > touchSlop) {
+                                    movedBeyondSlop = true
+                                    isDragActive = true
+                                }
+                                dragFingerOffset = change.position
+                                dragHoverSq = offsetToSquare(change.position, boardSize, fl)
+                                change.consume()
+                            }
+                            if (!change.pressed) break
+                        }
+
+                        val dropSq = offsetToSquare(lastPos, boardSize, fl)
+                        val legalSet = dragLegalTargets
+
+                        if (canLift) {
+                            draggingFromSq = -1
+                            dragHoverSq = -1
+                            dragLegalTargets = emptySet()
+                            isDragActive = false
+                            if (!movedBeyondSlop) {
+                                // Short press / tap -> keep tap-to-move intact
+                                currentOnSquareTap(downSq)
+                            } else if (dropSq in legalSet) {
+                                // Legal drag drop -> execute move immediately
+                                currentOnPieceDragMove(downSq, dropSq)
+                            }
+                            // Illegal drag drop -> snaps back to origin square; player's turn stays active!
+                        } else if (downSq in 0..63 && dropSq == downSq) {
+                            currentOnSquareTap(downSq)
+                        }
                     }
                 }
         ) {
@@ -110,7 +203,12 @@ fun InteractiveChessBoard(
                     }
                     val topLeft = Offset(vc * cell, vr * cell)
                     drawRect(baseColor, topLeft, Size(cell, cell))
-                    if (selectedSquare == sq) drawRect(Color(0x6638BDF8), topLeft, Size(cell, cell))
+                    if (activeSelectedSq == sq) drawRect(Color(0x6638BDF8), topLeft, Size(cell, cell))
+                    if (draggingFromSq != -1 && dragHoverSq == sq) {
+                        val hoverTint = if (sq in activeLegalTargets) Color(0x554ADE80) else Color(0x44FFFFFF)
+                        drawRect(hoverTint, topLeft, Size(cell, cell))
+                        drawRect(Color(0xAAFFFFFF), topLeft, Size(cell, cell), style = Stroke(cell * 0.06f))
+                    }
                     if (checkKingSq == sq) {
                         drawRect(
                             Brush.radialGradient(listOf(Color(0xDDFF2E2E), Color(0x00FF2E2E)), Offset(topLeft.x + cell / 2f, topLeft.y + cell / 2f), cell * 0.65f),
@@ -135,15 +233,18 @@ fun InteractiveChessBoard(
                 }
             }
 
+            // Draw stationary pieces (leave origin empty/ghosted if actively lifted/dragged)
             for (sq in 0..63) {
                 val piece = state.board[sq]
                 if (piece == 0) continue
+                if (draggingFromSq == sq) continue
                 val vr = if (flipped) 7 - ChessEngine.rowOf(sq) else ChessEngine.rowOf(sq)
                 val vc = if (flipped) 7 - ChessEngine.colOf(sq) else ChessEngine.colOf(sq)
                 drawChessPiece(PieceType.fromCode(piece) ?: continue, piece > 0, Offset(vc * cell, vr * cell), cell)
             }
 
-            for (target in legalTargets) {
+            // Legal move hints
+            for (target in activeLegalTargets) {
                 val vr = if (flipped) 7 - ChessEngine.rowOf(target) else ChessEngine.rowOf(target)
                 val vc = if (flipped) 7 - ChessEngine.colOf(target) else ChessEngine.colOf(target)
                 val center = Offset((vc + 0.5f) * cell, (vr + 0.5f) * cell)
@@ -151,12 +252,14 @@ fun InteractiveChessBoard(
                 else drawCircle(Color(0x52000000), cell * 0.16f, center)
             }
 
+            // Suggestion & Threat arrows
             for (arrow in arrows) {
                 val start = Offset(((if (flipped) 7 - ChessEngine.colOf(arrow.fromSquare) else ChessEngine.colOf(arrow.fromSquare)) + 0.5f) * cell, ((if (flipped) 7 - ChessEngine.rowOf(arrow.fromSquare) else ChessEngine.rowOf(arrow.fromSquare)) + 0.5f) * cell)
                 val end = Offset(((if (flipped) 7 - ChessEngine.colOf(arrow.toSquare) else ChessEngine.colOf(arrow.toSquare)) + 0.5f) * cell, ((if (flipped) 7 - ChessEngine.rowOf(arrow.toSquare) else ChessEngine.rowOf(arrow.toSquare)) + 0.5f) * cell)
                 drawBoardArrow(start, end, if (arrow.isThreat) ThreatArrowColor else SuggestionArrowColor, cell)
             }
 
+            // Move quality badge
             if (showMoveBadge && moveBadge != null) {
                 val (sq, badge) = moveBadge
                 val vr = if (flipped) 7 - ChessEngine.rowOf(sq) else ChessEngine.rowOf(sq)
@@ -177,6 +280,34 @@ fun InteractiveChessBoard(
                     }
                     val fm = paint.fontMetrics
                     drawContext.canvas.nativeCanvas.drawText(badge.symbol, bx, by - (fm.ascent + fm.descent) / 2f, paint)
+                }
+            }
+        }
+
+        // Floating enlarged piece overlay drawn ABOVE the board borders so it never clips!
+        if (draggingFromSq in 0..63) {
+            val draggedCode = state.board[draggingFromSq]
+            val draggedType = PieceType.fromCode(draggedCode)
+            if (draggedCode != 0 && draggedType != null) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cell = size.width / 8f
+                    val liftedScale = if (isDragActive) 1.32f else 1.24f
+                    val liftedSize = cell * liftedScale
+                    val liftYOffset = if (isDragActive) cell * 0.14f else cell * 0.06f
+                    val drawOrigin = Offset(
+                        x = dragFingerOffset.x - liftedSize / 2f,
+                        y = dragFingerOffset.y - liftedSize / 2f - liftYOffset
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent),
+                            center = Offset(dragFingerOffset.x, dragFingerOffset.y + cell * 0.08f),
+                            radius = liftedSize * 0.48f
+                        ),
+                        radius = liftedSize * 0.48f,
+                        center = Offset(dragFingerOffset.x, dragFingerOffset.y + cell * 0.08f)
+                    )
+                    drawChessPiece(draggedType, draggedCode > 0, drawOrigin, liftedSize)
                 }
             }
         }

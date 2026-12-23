@@ -721,6 +721,27 @@ object ChessEngine {
         return scored[pickIndex].first
     }
 
+    /**
+     * Pre-trained offline chess bot move selector (works with zero internet / zero AI API calls).
+     * Combines classic opening book theory with Elo-calibrated tactical search.
+     */
+    fun pickOfflineTrainedMove(state: ChessState, elo: Int): ChessMove? {
+        val legal = generateLegalMoves(state)
+        if (legal.isEmpty()) return null
+        if (legal.size == 1) return legal.first()
+        val clamped = elo.coerceIn(1, 2500)
+        if (state.fullMoveNumber <= 5 && clamped >= 650) {
+            val bookSet = BOOK_OPENING_MOVES[fenPositionKey(state)]
+            if (!bookSet.isNullOrEmpty()) {
+                val matching = legal.filter { it.toUci() in bookSet }
+                if (matching.isNotEmpty() && Random.nextFloat() < 0.85f) {
+                    return matching.random()
+                }
+            }
+        }
+        return pickEloMove(state, clamped)
+    }
+
     fun findThreatMove(state: ChessState): ChessMove? {
         if (isInCheck(state)) return null
         val flipped = state.copy(sideToMove = state.sideToMove.opposite(), enPassantSquare = -1)

@@ -65,21 +65,40 @@ enum class AvatarGender(val id: String) {
     }
 }
 
-enum class HairStyle(val id: String) {
-    SHORT("short"),
-    CURLY("curly"),
-    SPIKY("spiky"),
-    SIDE_PART("side_part"),
-    LONG("long"),
-    BOB("bob"),
-    PONYTAIL("ponytail"),
-    BUN("bun"),
-    WAVES("waves"),
-    BALD("bald");
+enum class HairStyle(val id: String, val gender: AvatarGender) {
+    // Male styles
+    SHORT("short", AvatarGender.MALE),
+    CURLY("curly", AvatarGender.MALE),
+    SPIKY("spiky", AvatarGender.MALE),
+    SIDE_PART("side_part", AvatarGender.MALE),
+    BUZZ("buzz", AvatarGender.MALE),
+    POMPADOUR("pompadour", AvatarGender.MALE),
+    FADE("fade", AvatarGender.MALE),
+    AFRO("afro", AvatarGender.MALE),
+    SLICK_BACK("slick_back", AvatarGender.MALE),
+    BALD("bald", AvatarGender.MALE),
+
+    // Female styles
+    LONG("long", AvatarGender.FEMALE),
+    BOB("bob", AvatarGender.FEMALE),
+    PONYTAIL("ponytail", AvatarGender.FEMALE),
+    BUN("bun", AvatarGender.FEMALE),
+    WAVES("waves", AvatarGender.FEMALE),
+    CURLY_LONG("curly_long", AvatarGender.FEMALE),
+    BRAIDS("braids", AvatarGender.FEMALE),
+    PIXIE("pixie", AvatarGender.FEMALE),
+    BANGS("bangs", AvatarGender.FEMALE),
+    SPACE_BUNS("space_buns", AvatarGender.FEMALE);
 
     companion object {
         fun fromId(id: String): HairStyle =
             entries.firstOrNull { it.id == id } ?: SHORT
+
+        fun forGender(gender: AvatarGender): List<HairStyle> =
+            entries.filter { it.gender == gender }
+
+        fun defaultFor(gender: AvatarGender): HairStyle =
+            if (gender == AvatarGender.MALE) SHORT else LONG
     }
 }
 
@@ -97,19 +116,29 @@ enum class EyeStyle(val id: String) {
     }
 }
 
-enum class AccessoryStyle(val id: String) {
+enum class AccessoryStyle(val id: String, val genderFilter: AvatarGender? = null) {
     NONE("none"),
     GLASSES("glasses"),
+    ROUND_GLASSES("round_glasses"),
     SUNGLASSES("sunglasses"),
+    AVIATORS("aviators"),
     CAP("cap"),
+    BEANIE("beanie"),
+    FEDORA("fedora"),
     HEADSET("headset"),
-    BOW("bow"),
     CROWN("crown"),
-    SCARF("scarf");
+    SCARF("scarf"),
+    TIE("tie", AvatarGender.MALE),
+    BOW("bow", AvatarGender.FEMALE),
+    EARRINGS("earrings", AvatarGender.FEMALE),
+    HEADBAND("headband", AvatarGender.FEMALE);
 
     companion object {
         fun fromId(id: String): AccessoryStyle =
             entries.firstOrNull { it.id == id } ?: NONE
+
+        fun forGender(gender: AvatarGender): List<AccessoryStyle> =
+            entries.filter { it.genderFilter == null || it.genderFilter == gender }
     }
 }
 
@@ -193,6 +222,7 @@ enum class MainTab {
 
 enum class GameMode {
     BOT,
+    OFFLINE_BOT,
     ONLINE,
     PUZZLE,
     LEARN
@@ -238,6 +268,7 @@ data class BotMatSettings(
     val boardTheme: BoardTheme = BoardTheme.GREEN_WHITE,
     val selectedCoach: CoachType = CoachType.MAN,
     val botElo: Int = 800,
+    val offlineBotElo: Int = 900,
     val botAvatar: AvatarConfig = AvatarConfig(
         gender = AvatarGender.MALE,
         skinColorHex = 0xFFC68642,
@@ -247,6 +278,16 @@ data class BotMatSettings(
         eyeColorHex = 0xFF2C5F2D,
         accessory = AccessoryStyle.CROWN,
         shirtColorHex = 0xFF1D6F5E
+    ),
+    val offlineBotAvatar: AvatarConfig = AvatarConfig(
+        gender = AvatarGender.FEMALE,
+        skinColorHex = 0xFFF1C27D,
+        hairStyle = HairStyle.WAVES,
+        hairColorHex = 0xFF4E3629,
+        eyeStyle = EyeStyle.ALMOND,
+        eyeColorHex = 0xFF2563EB,
+        accessory = AccessoryStyle.ROUND_GLASSES,
+        shirtColorHex = 0xFF334155
     ),
     val coachAvatars: Map<CoachType, AvatarConfig> = CoachType.entries.associateWith { it.defaultAvatar },
     val solvedPuzzleIds: Set<Int> = emptySet(),
