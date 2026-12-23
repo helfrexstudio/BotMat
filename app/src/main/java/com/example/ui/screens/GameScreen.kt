@@ -38,16 +38,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.border
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.engine.ChessEngine
 import com.example.engine.PieceColor
 import com.example.engine.PieceType
 import com.example.i18n.LocalizedStrings
 import com.example.model.BotMatSettings
 import com.example.model.GameMode
-import com.example.model.countryCodeToFlagEmoji
 import com.example.ui.components.AvatarPortrait
 import com.example.ui.components.AvatarSpeechBubble
+import com.example.ui.components.FlatCountryFlag
 import com.example.ui.components.GameGearDialog
 import com.example.ui.components.InteractiveChessBoard
 import com.example.ui.components.PromotionPickerDialog
@@ -412,7 +411,7 @@ private fun OnlinePlayerBar(
     isActiveTurn: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val flagEmoji = countryCodeToFlagEmoji(countryCode)
+    val cleanName = name.replace("~", " ").trim()
     val borderColor = if (isActiveTurn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
     Surface(
         modifier = modifier.border(if (isActiveTurn) 2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp)),
@@ -424,19 +423,20 @@ private fun OnlinePlayerBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = name,
+                text = cleanName,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = if (isActiveTurn) FontWeight.Bold else FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
-            Text(
-                text = flagEmoji,
-                fontSize = 22.sp
+            Spacer(Modifier.width(8.dp))
+            FlatCountryFlag(
+                countryCode = countryCode,
+                width = 28.dp,
+                height = 19.dp
             )
         }
     }

@@ -45,11 +45,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.i18n.LocalizedStrings
-import com.example.model.countryCodeToFlagEmoji
 import com.example.net.CountryDetector
 import com.example.net.P2pStatus
+import com.example.ui.components.FlatCountryFlag
 
 @Composable
 fun OnlineMatchScreen(
@@ -66,8 +65,8 @@ fun OnlineMatchScreen(
     var playerName by remember(initialPlayerName) { mutableStateOf(initialPlayerName) }
     val isSearching = status is P2pStatus.Searching
     val elapsed = (status as? P2pStatus.Searching)?.elapsedSeconds ?: 0
+    val relayConnected = (status as? P2pStatus.Searching)?.relayConnected ?: false
     val formattedTimer = String.format("%02d:%02d", elapsed / 60, elapsed % 60)
-    val flagEmoji = remember(countryCode) { countryCodeToFlagEmoji(countryCode) }
     val countryName = remember(countryCode) { CountryDetector.countryDisplayName(countryCode) }
 
     // Optional coarse location request to refine player country flag (falls back cleanly to SIM/Locale)
@@ -172,13 +171,39 @@ fun OnlineMatchScreen(
                                 strokeWidth = 3.dp,
                                 color = MaterialTheme.colorScheme.secondary
                             )
-                            Text(text = flagEmoji, fontSize = 30.sp)
+                            FlatCountryFlag(countryCode = countryCode, width = 36.dp, height = 24.dp)
                         }
-                        Text(
-                            text = "${playerName.ifBlank { strings.defaultPlayerName }}  $flagEmoji",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = playerName.trim().ifBlank { strings.defaultPlayerName },
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            FlatCountryFlag(countryCode = countryCode, width = 30.dp, height = 20.dp)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (relayConnected) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            }
+                        ) {
+                            Text(
+                                text = if (relayConnected) strings.globalSignalActive else strings.globalSignalConnecting,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (relayConnected) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
                         Text(
                             text = strings.deviceIsServerHint,
                             style = MaterialTheme.typography.bodySmall,
@@ -233,8 +258,7 @@ fun OnlineMatchScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         text = countryName,
@@ -242,10 +266,8 @@ fun OnlineMatchScreen(
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
-                                    Text(
-                                        text = flagEmoji,
-                                        fontSize = 22.sp
-                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    FlatCountryFlag(countryCode = countryCode, width = 28.dp, height = 19.dp)
                                 }
                             }
                         }

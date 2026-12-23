@@ -178,7 +178,7 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
 
     fun startOnlineSearch(playerName: String) {
         val s = Strings.of(_settings.value.language)
-        val cleanName = playerName.trim().ifBlank { s.defaultPlayerName }
+        val cleanName = playerName.replace(Regex("[\\r\\n\\t~]"), " ").trim().take(20).ifBlank { s.defaultPlayerName }
         saveSettings(_settings.value.copy(playerName = cleanName))
         refreshCountryCode()
         p2pManager.startAutoMatch(cleanName, _localCountryCode.value)

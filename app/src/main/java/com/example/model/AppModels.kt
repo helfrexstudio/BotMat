@@ -255,11 +255,3 @@ data class BotMatSettings(
     val showMoveSymbols: Boolean = true,
     val playerName: String = ""
 )
-
-fun countryCodeToFlagEmoji(rawCode: String): String {
-    val code = rawCode.trim().uppercase()
-    if (code.length != 2 || !code[0].isLetter() || !code[1].isLetter()) return "🌍"
-    val first = 0x1F1E6 + (code[0] - 'A')
-    val second = 0x1F1E6 + (code[1] - 'A')
-    return String(Character.toChars(first)) + String(Character.toChars(second))
-}
