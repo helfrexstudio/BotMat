@@ -133,9 +133,49 @@ internal fun EyeStylePreviewButton(
                 val browTilt = if (style == EyeStyle.DETERMINED) h * 0.14f else 0f
                 drawLine(Color(0xFF332924), Offset(lx - w * 0.12f, ey - h * 0.30f - browTilt), Offset(lx + w * 0.11f, ey - h * 0.30f + browTilt), h * 0.08f, StrokeCap.Round)
                 drawLine(Color(0xFF332924), Offset(rx - w * 0.11f, ey - h * 0.30f + browTilt), Offset(rx + w * 0.12f, ey - h * 0.30f - browTilt), h * 0.08f, StrokeCap.Round)
-                listOf(lx, rx).forEach { ex ->
+                listOf(lx, rx).forEachIndexed { idx, ex ->
                     when (style) {
                         EyeStyle.HAPPY -> drawArc(Color(0xFF222222), 190f, 160f, false, Offset(ex - w * 0.11f, ey - h * 0.10f), Size(w * 0.22f, h * 0.24f), style = Stroke(h * 0.09f, cap = StrokeCap.Round))
+                        EyeStyle.OPEN_SMILE -> {
+                            drawArc(Color(0xFF171514), 190f, 160f, false, Offset(ex - w * 0.11f, ey - h * 0.10f), Size(w * 0.22f, h * 0.22f), style = Stroke(h * 0.09f, cap = StrokeCap.Round))
+                            drawCircle(Color.White.copy(alpha = 0.85f), h * 0.045f, Offset(ex - w * 0.05f, ey - h * 0.03f))
+                        }
+                        EyeStyle.SLEEPY -> {
+                            drawOval(Color.White, Offset(ex - w * 0.11f, ey - h * 0.04f), Size(w * 0.22f, h * 0.18f))
+                            drawCircle(eyeColor, h * 0.09f, Offset(ex, ey + h * 0.05f))
+                            drawOval(shadeColor(skinColor, 0.84f), Offset(ex - w * 0.12f, ey - h * 0.16f), Size(w * 0.24f, h * 0.17f))
+                            drawArc(Color(0xFF1A1716), 190f, 160f, false, Offset(ex - w * 0.11f, ey - h * 0.08f), Size(w * 0.22f, h * 0.16f), style = Stroke(h * 0.075f, cap = StrokeCap.Round))
+                        }
+                        EyeStyle.WINK -> {
+                            if (idx == 0) {
+                                drawArc(Color(0xFF1F1D1C), 190f, 160f, false, Offset(ex - w * 0.11f, ey - h * 0.09f), Size(w * 0.22f, h * 0.22f), style = Stroke(h * 0.085f, cap = StrokeCap.Round))
+                            } else {
+                                drawOval(Color.White, Offset(ex - w * 0.11f, ey - h * 0.13f), Size(w * 0.22f, h * 0.26f))
+                                drawCircle(Brush.radialGradient(listOf(liftColor(eyeColor, 0.25f), eyeColor, shadeColor(eyeColor, 0.6f)), Offset(ex, ey), h * 0.13f), h * 0.12f, Offset(ex, ey))
+                                drawCircle(Color(0xFF111111), h * 0.06f, Offset(ex, ey))
+                                drawCircle(Color.White, h * 0.028f, Offset(ex - h * 0.035f, ey - h * 0.035f))
+                            }
+                        }
+                        EyeStyle.CAT -> {
+                            val dir = if (idx == 0) -1f else 1f
+                            drawOval(Color.White, Offset(ex - w * 0.12f, ey - h * 0.11f), Size(w * 0.24f, h * 0.22f))
+                            drawCircle(eyeColor, h * 0.11f, Offset(ex, ey))
+                            drawOval(Color(0xFF111111), Offset(ex - h * 0.035f, ey - h * 0.085f), Size(h * 0.07f, h * 0.17f))
+                            drawLine(Color(0xFF141212), Offset(ex + dir * w * 0.10f, ey - h * 0.04f), Offset(ex + dir * w * 0.16f, ey - h * 0.16f), h * 0.065f, StrokeCap.Round)
+                        }
+                        EyeStyle.HOODED -> {
+                            drawOval(Color.White, Offset(ex - w * 0.11f, ey - h * 0.10f), Size(w * 0.22f, h * 0.21f))
+                            drawCircle(eyeColor, h * 0.10f, Offset(ex, ey))
+                            drawCircle(Color(0xFF111111), h * 0.05f, Offset(ex, ey))
+                            drawArc(shadeColor(skinColor, 0.65f), 196f, 148f, false, Offset(ex - w * 0.12f, ey - h * 0.19f), Size(w * 0.24f, h * 0.18f), style = Stroke(h * 0.08f, cap = StrokeCap.Round))
+                        }
+                        EyeStyle.SPARKLE -> {
+                            drawOval(Color.White, Offset(ex - w * 0.12f, ey - h * 0.16f), Size(w * 0.24f, h * 0.32f))
+                            drawCircle(Brush.radialGradient(listOf(liftColor(eyeColor, 0.38f), eyeColor, shadeColor(eyeColor, 0.58f)), Offset(ex, ey), h * 0.15f), h * 0.145f, Offset(ex, ey))
+                            drawCircle(Color(0xFF111111), h * 0.065f, Offset(ex, ey))
+                            drawCircle(Color.White, h * 0.040f, Offset(ex - h * 0.042f, ey - h * 0.040f))
+                            drawCircle(Color.White.copy(alpha = 0.85f), h * 0.024f, Offset(ex + h * 0.046f, ey + h * 0.036f))
+                        }
                         EyeStyle.SERIOUS -> {
                             drawOval(Color.White, Offset(ex - w * 0.11f, ey - h * 0.10f), Size(w * 0.22f, h * 0.20f))
                             drawCircle(eyeColor, h * 0.11f, Offset(ex, ey))

@@ -126,7 +126,6 @@ data class LocalizedStrings(
     val eyeColorLabel: String,
     val accessoryLabel: String,
     val shirtColorLabel: String,
-    val customHueLabel: String,
     val themeName: (BoardTheme) -> String,
     val coachName: (CoachType) -> String,
     val coachRole: (CoachType) -> String,
@@ -230,7 +229,7 @@ object Strings {
         confirmAvatar = "Confirm", genderLabel = "Gender", maleLabel = "Male", femaleLabel = "Female",
         skinToneLabel = "Skin Tone", hairStyleLabel = "Hair Style", hairColorLabel = "Hair Color",
         eyeStyleLabel = "Eye Shape", eyeColorLabel = "Eye Color", accessoryLabel = "Accessory",
-        shirtColorLabel = "Top Color", customHueLabel = "Fine-tune Color",
+        shirtColorLabel = "Top Color",
         themeName = { when (it) { BoardTheme.GREEN_WHITE -> "Green & White"; BoardTheme.BLACK_WHITE -> "Black & White"; BoardTheme.CLASSIC_CREAM -> "Classic Cream" } },
         coachName = { when (it) { CoachType.MAN -> "Viktor"; CoachType.YOUNG_MAN -> "Deniz"; CoachType.WOMAN -> "Elena"; CoachType.YOUNG_WOMAN -> "Sofia" } },
         coachRole = { when (it) { CoachType.MAN -> "Senior Master"; CoachType.YOUNG_MAN -> "Young Tactician"; CoachType.WOMAN -> "Grandmaster"; CoachType.YOUNG_WOMAN -> "Rising Star" } },
@@ -249,7 +248,14 @@ object Strings {
                 HairStyle.CHIGNON -> "Chignon"; HairStyle.LOB -> "Lob"; HairStyle.AFRO_PUFF -> "Afro Puff"
             }
         },
-        eyeName = { when (it) { EyeStyle.ROUND -> "Round"; EyeStyle.ALMOND -> "Almond"; EyeStyle.DETERMINED -> "Sharp"; EyeStyle.HAPPY -> "Happy"; EyeStyle.SERIOUS -> "Calm"; EyeStyle.WIDE -> "Wide" } },
+        eyeName = {
+            when (it) {
+                EyeStyle.ROUND -> "Round"; EyeStyle.ALMOND -> "Almond"; EyeStyle.DETERMINED -> "Sharp"
+                EyeStyle.HAPPY -> "Happy"; EyeStyle.SERIOUS -> "Calm"; EyeStyle.WIDE -> "Wide"
+                EyeStyle.SLEEPY -> "Sleepy"; EyeStyle.WINK -> "Wink"; EyeStyle.OPEN_SMILE -> "Joyful"
+                EyeStyle.CAT -> "Cat"; EyeStyle.HOODED -> "Hooded"; EyeStyle.SPARKLE -> "Sparkle"
+            }
+        },
         accessoryName = {
             when (it) {
                 AccessoryStyle.NONE -> "None"; AccessoryStyle.GLASSES -> "Glasses"; AccessoryStyle.ROUND_GLASSES -> "Round"
@@ -352,7 +358,7 @@ object Strings {
         confirmAvatar = "Onayla", genderLabel = "Cinsiyet", maleLabel = "Erkek", femaleLabel = "Kadın",
         skinToneLabel = "Cilt Rengi", hairStyleLabel = "Saç Şekli", hairColorLabel = "Saç Rengi",
         eyeStyleLabel = "Göz Şekli", eyeColorLabel = "Göz Rengi", accessoryLabel = "Aksesuar",
-        shirtColorLabel = "Giysi Rengi", customHueLabel = "Detaylı Renk Ayarı",
+        shirtColorLabel = "Giysi Rengi",
         themeName = { when (it) { BoardTheme.GREEN_WHITE -> "Yeşil - Beyaz"; BoardTheme.BLACK_WHITE -> "Siyah - Beyaz"; BoardTheme.CLASSIC_CREAM -> "Klasik Krem - Kahve" } },
         coachName = { when (it) { CoachType.MAN -> "Viktor"; CoachType.YOUNG_MAN -> "Deniz"; CoachType.WOMAN -> "Elena"; CoachType.YOUNG_WOMAN -> "Sofia" } },
         coachRole = { when (it) { CoachType.MAN -> "Erkek Antrenör"; CoachType.YOUNG_MAN -> "Genç Erkek"; CoachType.WOMAN -> "Kadın Antrenör"; CoachType.YOUNG_WOMAN -> "Genç Kadın" } },
@@ -371,7 +377,14 @@ object Strings {
                 HairStyle.CHIGNON -> "Ense Top."; HairStyle.LOB -> "Uzun Küt"; HairStyle.AFRO_PUFF -> "Afro Puff"
             }
         },
-        eyeName = { when (it) { EyeStyle.ROUND -> "Yuvarlak"; EyeStyle.ALMOND -> "Badem"; EyeStyle.DETERMINED -> "Keskin"; EyeStyle.HAPPY -> "Gülen"; EyeStyle.SERIOUS -> "Sakin"; EyeStyle.WIDE -> "İri" } },
+        eyeName = {
+            when (it) {
+                EyeStyle.ROUND -> "Yuvarlak"; EyeStyle.ALMOND -> "Badem"; EyeStyle.DETERMINED -> "Keskin"
+                EyeStyle.HAPPY -> "Gülen"; EyeStyle.SERIOUS -> "Sakin"; EyeStyle.WIDE -> "İri"
+                EyeStyle.SLEEPY -> "Uykulu"; EyeStyle.WINK -> "Göz Kırp."; EyeStyle.OPEN_SMILE -> "Neşeli"
+                EyeStyle.CAT -> "Kedi"; EyeStyle.HOODED -> "Düşük"; EyeStyle.SPARKLE -> "Işıltılı"
+            }
+        },
         accessoryName = {
             when (it) {
                 AccessoryStyle.NONE -> "Yok"; AccessoryStyle.GLASSES -> "Gözlük"; AccessoryStyle.ROUND_GLASSES -> "Daire Göz."
@@ -474,7 +487,7 @@ object Strings {
         confirmAvatar = "Подтвердить", genderLabel = "Пол", maleLabel = "Мужской", femaleLabel = "Женский",
         skinToneLabel = "Тон кожи", hairStyleLabel = "Причёска", hairColorLabel = "Цвет волос",
         eyeStyleLabel = "Форма глаз", eyeColorLabel = "Цвет глаз", accessoryLabel = "Аксессуар",
-        shirtColorLabel = "Цвет одежды", customHueLabel = "Точный оттенок",
+        shirtColorLabel = "Цвет одежды",
         themeName = { when (it) { BoardTheme.GREEN_WHITE -> "Зелёно-белая"; BoardTheme.BLACK_WHITE -> "Чёрно-белая"; BoardTheme.CLASSIC_CREAM -> "Классический крем" } },
         coachName = { when (it) { CoachType.MAN -> "Виктор"; CoachType.YOUNG_MAN -> "Денис"; CoachType.WOMAN -> "Елена"; CoachType.YOUNG_WOMAN -> "София" } },
         coachRole = { when (it) { CoachType.MAN -> "Мужчина"; CoachType.YOUNG_MAN -> "Молодой парень"; CoachType.WOMAN -> "Женщина"; CoachType.YOUNG_WOMAN -> "Девушка" } },
@@ -493,7 +506,14 @@ object Strings {
                 HairStyle.CHIGNON -> "Шиньон"; HairStyle.LOB -> "Удл. каре"; HairStyle.AFRO_PUFF -> "Афро-пуфф"
             }
         },
-        eyeName = { when (it) { EyeStyle.ROUND -> "Круглые"; EyeStyle.ALMOND -> "Миндаль"; EyeStyle.DETERMINED -> "Строгие"; EyeStyle.HAPPY -> "Весёлые"; EyeStyle.SERIOUS -> "Спокойные"; EyeStyle.WIDE -> "Широкие" } },
+        eyeName = {
+            when (it) {
+                EyeStyle.ROUND -> "Круглые"; EyeStyle.ALMOND -> "Миндаль"; EyeStyle.DETERMINED -> "Строгие"
+                EyeStyle.HAPPY -> "Весёлые"; EyeStyle.SERIOUS -> "Спокойные"; EyeStyle.WIDE -> "Широкие"
+                EyeStyle.SLEEPY -> "Сонные"; EyeStyle.WINK -> "Подмиг."; EyeStyle.OPEN_SMILE -> "Радость"
+                EyeStyle.CAT -> "Кошачьи"; EyeStyle.HOODED -> "Прикр."; EyeStyle.SPARKLE -> "Сияющие"
+            }
+        },
         accessoryName = {
             when (it) {
                 AccessoryStyle.NONE -> "Нет"; AccessoryStyle.GLASSES -> "Очки"; AccessoryStyle.ROUND_GLASSES -> "Круглые"

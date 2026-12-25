@@ -1075,6 +1075,57 @@ object ChessEngine {
     }
 
     /**
+     * Verifies a forced mate-in-3 (or faster mate) starting with [firstMove] against ALL legal defenses,
+     * and returns the principal 5-ply line (m1, r1, m2, r2, m3#) when a full 5-ply defense exists.
+     */
+    fun findForcedMateIn3Line(state: ChessState, firstMove: ChessMove): List<ChessMove>? {
+        val legal1 = generateLegalMoves(state)
+        val matched1 = legal1.firstOrNull {
+            it.from == firstMove.from && it.to == firstMove.to &&
+                (it.promotion == firstMove.promotion || (firstMove.promotion == null && it.promotion == PieceType.QUEEN))
+        } ?: return null
+        val after1 = makeMoveUnchecked(state, matched1)
+        val replies1 = generateLegalMoves(after1)
+        if (replies1.isEmpty()) return null
+        var bestLine: List<ChessMove>? = null
+        var bestPref = -1
+        for (r1 in replies1) {
+            val afterR1 = makeMoveUnchecked(after1, r1)
+            val m1Now = findMateIn1(afterR1)
+            if (m1Now != null) {
+                if (bestLine == null) {
+                    bestLine = listOf(matched1, r1, m1Now)
+                    bestPref = 1
+                }
+                continue
+            }
+            val legal2 = generateLegalMoves(afterR1).sortedByDescending {
+                val n = makeMoveUnchecked(afterR1, it)
+                when {
+                    isInCheck(n, n.sideToMove) -> 2
+                    afterR1.board[it.to] != 0 -> 1
+                    else -> 0
+                }
+            }
+            var foundM2Line: List<ChessMove>? = null
+            for (m2 in legal2) {
+                val forced2 = verifyForcedMateIn2(afterR1, m2)
+                if (forced2 != null) {
+                    foundM2Line = listOf(matched1, r1, m2, forced2.first, forced2.second)
+                    break
+                }
+            }
+            if (foundM2Line == null) return null
+            val pref = if (after1.board[r1.to] != 0) 3 else 2
+            if (pref > bestPref) {
+                bestPref = pref
+                bestLine = foundM2Line
+            }
+        }
+        return bestLine
+    }
+
+    /**
      * Accurately Elo-calibrated chess move selector (1..2500 Elo), 100% offline.
      */
     fun pickEloMove(state: ChessState, elo: Int): ChessMove? {

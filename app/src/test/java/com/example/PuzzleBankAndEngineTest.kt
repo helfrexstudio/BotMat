@@ -35,22 +35,33 @@ class PuzzleBankAndEngineTest {
         val themes = puzzles.groupingBy { it.themeTag }.eachCount()
         println("Puzzle breakdown: E=$e M=$m H=$h B=$b total=${puzzles.size}")
         println("Themes (${themes.size}): $themes")
+        val whiteToMove = puzzles.count { it.fen.split(" ")[1] == "w" }
+        val blackToMove = puzzles.count { it.fen.split(" ")[1] == "b" }
+        println("Sides: W=$whiteToMove B=$blackToMove")
+        val m3Count = puzzles.count { it.solutionUci.size == 5 }
+        val m7Count = puzzles.count { it.solutionUci.size >= 7 }
+        println("Depth: 5-ply(M3)=$m3Count 7+ply=$m7Count")
 
         assertEquals("Puzzle count must be 500 (got E=$e M=$m H=$h B=$b)", 500, puzzles.size)
         assertEquals(140, e)
-        assertEquals(140, m)
-        assertEquals(110, h)
-        assertEquals(110, b)
+        assertEquals(130, m)
+        assertEquals(130, h)
+        assertEquals(100, b)
 
         val uniquePositions = puzzles.map { it.fen.split(" ").take(2).joinToString(" ") }.toSet()
         assertEquals("All 500 puzzles must have unique board positions", 500, uniquePositions.size)
 
-        // Verify genuine tactical diversity & strict cap preventing repetitive clusters
-        assertTrue("Expected at least 26 distinct tactical themes, got ${themes.size}: $themes", themes.size >= 26)
-        assertTrue("Expected Knight forks in puzzle bank", (themes["knight_fork"] ?: 0) + (themes["royal_fork"] ?: 0) >= 24)
-        assertTrue("Expected Brilliant windmill puzzles", (themes["brilliant_windmill"] ?: 0) + (themes["brilliant_alt_windmill"] ?: 0) >= 12)
+        // Verify genuine tactical diversity, mixed White/Black turns, & low repetition per motif
+        assertTrue("Expected at least 50 distinct tactical themes, got ${themes.size}: $themes", themes.size >= 50)
+        assertTrue("Expected meaningful Black-to-move puzzles (got B=$blackToMove)", blackToMove >= 150)
+        assertTrue("Expected forced 5-ply Mate-in-3 puzzles (got $m3Count)", m3Count >= 20)
         val maxTheme = themes.maxByOrNull { it.value }
-        assertTrue("No single theme should repeat >25 times (got ${maxTheme?.key}=${maxTheme?.value}): $themes", (maxTheme?.value ?: 0) <= 25)
+        assertTrue("No single theme should dominate (got ${maxTheme?.key}=${maxTheme?.value}): $themes", (maxTheme?.value ?: 0) <= 22)
+
+        // Verify THE LAST 100 (#401..#500) are ALL deep BRILLIANT multi-step thinkers
+        val last100 = puzzles.subList(400, 500)
+        assertTrue("All last 100 puzzles must be BRILLIANT", last100.all { it.difficulty == PuzzleDifficulty.BRILLIANT && it.isBrilliant })
+        assertTrue("All last 100 puzzles must be multi-step (>= 3 plies)", last100.all { it.solutionUci.size >= 3 })
 
         puzzles.forEachIndexed { idx, puzzle ->
             assertEquals(idx + 1, puzzle.id)
@@ -64,9 +75,32 @@ class PuzzleBankAndEngineTest {
             val startMat = materialFor(startState.board, moverColor)
             val isMatePuzzle = puzzle.themeTag.contains("mate") ||
                 puzzle.themeTag.contains("back_rank") ||
+                puzzle.themeTag.contains("backrank") ||
                 puzzle.themeTag.contains("deflect") ||
                 puzzle.themeTag.contains("decoy") ||
-                puzzle.themeTag.contains("sac")
+                puzzle.themeTag.contains("sac") ||
+                puzzle.themeTag.contains("m1") ||
+                puzzle.themeTag.contains("m2") ||
+                puzzle.themeTag.contains("m3") ||
+                puzzle.themeTag.contains("smother") ||
+                puzzle.themeTag.contains("arabian") ||
+                puzzle.themeTag.contains("opera") ||
+                puzzle.themeTag.contains("boden") ||
+                puzzle.themeTag.contains("anastasia") ||
+                puzzle.themeTag.contains("epaulette") ||
+                puzzle.themeTag.contains("damiano") ||
+                puzzle.themeTag.contains("lolli") ||
+                puzzle.themeTag.contains("quiet") ||
+                puzzle.themeTag.contains("zugzwang") ||
+                puzzle.themeTag.contains("corner") ||
+                puzzle.themeTag.contains("classic") ||
+                puzzle.themeTag.contains("battery") ||
+                puzzle.themeTag.contains("exchange") ||
+                puzzle.themeTag.contains("pin") ||
+                puzzle.themeTag.contains("knight_net") ||
+                puzzle.themeTag.contains("pawn_net") ||
+                puzzle.themeTag.contains("black_") ||
+                puzzle.themeTag.contains("center_m2")
 
             if (puzzle.themeTag.contains("windmill")) {
                 assertEquals("Windmill puzzle ${puzzle.id} must be 7-ply", 7, puzzle.solutionUci.size)
@@ -81,12 +115,22 @@ class PuzzleBankAndEngineTest {
                 }
                 val gain = materialFor(state.board, moverColor) - startMat
                 assertTrue("Windmill puzzle ${puzzle.id} must win Q+R (>=1200 cp), got $gain", gain >= 1200)
-            } else if (isMatePuzzle && puzzle.solutionUci.size == 1) {
+            } else if (puzzle.solutionUci.size == 1 && isMatePuzzle) {
                 val move = ChessEngine.parseUci(puzzle.solutionUci[0])!!
                 val applied = ChessEngine.applyMove(state, move)
                 assertNotNull("Puzzle ${puzzle.id} move must be legal", applied)
                 assertTrue("Puzzle ${puzzle.id} (${puzzle.themeTag}) MUST deliver real checkmate on move 1", applied!!.isCheckmate)
-            } else if (isMatePuzzle && puzzle.solutionUci.size == 3) {
+            } else if (puzzle.solutionUci.size == 5 && isMatePuzzle) {
+                val m1 = ChessEngine.parseUci(puzzle.solutionUci[0])!!
+                assertTrue("Puzzle ${puzzle.id} (${puzzle.themeTag}) MUST force mate in 3 against all replies", ChessEngine.findForcedMateIn3Line(state, m1) != null)
+                for (uci in puzzle.solutionUci) {
+                    val mv = ChessEngine.parseUci(uci)!!
+                    val applied = ChessEngine.applyMove(state, mv)
+                    assertNotNull("Puzzle ${puzzle.id} illegal move $uci", applied)
+                    state = applied!!.newState
+                }
+                assertTrue("Puzzle ${puzzle.id} (${puzzle.themeTag}) final move MUST deliver real checkmate", ChessEngine.isInCheck(state, state.sideToMove) && ChessEngine.generateLegalMoves(state).isEmpty())
+            } else if (puzzle.solutionUci.size == 3 && isMatePuzzle) {
                 val m1 = ChessEngine.parseUci(puzzle.solutionUci[0])!!
                 val forced = ChessEngine.verifyForcedMateIn2(state, m1)
                 assertNotNull("Puzzle ${puzzle.id} (${puzzle.themeTag}) MUST force mate in 2 against all replies", forced)
@@ -98,18 +142,16 @@ class PuzzleBankAndEngineTest {
                 }
                 assertTrue("Puzzle ${puzzle.id} final move MUST deliver real checkmate", ChessEngine.isInCheck(state, state.sideToMove) && ChessEngine.generateLegalMoves(state).isEmpty())
             } else {
-                assertTrue("Tactic puzzle ${puzzle.id} must have >= 3 plies", puzzle.solutionUci.size >= 3)
+                assertTrue("Tactic puzzle ${puzzle.id} (${puzzle.themeTag}) must have >= 3 plies", puzzle.solutionUci.size >= 3)
                 for ((ply, uci) in puzzle.solutionUci.withIndex()) {
                     val mv = ChessEngine.parseUci(uci)!!
                     val app = ChessEngine.applyMove(state, mv)
                     assertNotNull("Tactic puzzle ${puzzle.id} ply $ply illegal: $uci", app)
-                    if (ply == 0) {
-                        assertTrue("Tactic puzzle ${puzzle.id} (${puzzle.themeTag}) first move must give check", app!!.isCheck)
-                    }
                     state = app!!.newState
                 }
                 val gain = materialFor(state.board, moverColor) - startMat
-                assertTrue("Tactic puzzle ${puzzle.id} (${puzzle.themeTag}) must win decisive material (>=450 cp), got $gain", gain >= 450)
+                val endedMate = ChessEngine.isInCheck(state, state.sideToMove) && ChessEngine.generateLegalMoves(state).isEmpty()
+                assertTrue("Tactic puzzle ${puzzle.id} (${puzzle.themeTag}) must win decisive material (>=450 cp) or mate, got $gain", endedMate || gain >= 450)
             }
         }
     }

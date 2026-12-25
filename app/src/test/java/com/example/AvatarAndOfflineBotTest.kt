@@ -3,7 +3,9 @@ package com.example
 import com.example.engine.ChessEngine
 import com.example.model.AccessoryStyle
 import com.example.model.AvatarGender
+import com.example.model.EyeStyle
 import com.example.model.HairStyle
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -11,6 +13,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AvatarAndOfflineBotTest {
+    @Test
+    fun eyeStylesHaveTwelveDistinctOptions() {
+        assertEquals(12, EyeStyle.entries.size)
+        val expected = listOf(
+            EyeStyle.SLEEPY, EyeStyle.WINK, EyeStyle.OPEN_SMILE,
+            EyeStyle.CAT, EyeStyle.HOODED, EyeStyle.SPARKLE
+        )
+        expected.forEach { assertTrue("Missing eye style $it", it in EyeStyle.entries) }
+        assertEquals(12, EyeStyle.entries.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun avatarEditorHasNoDetailedColorSliders() {
+        val candidates = listOf(
+            File("src/main/java/com/example/ui/components/AvatarCanvas.kt"),
+            File("app/src/main/java/com/example/ui/components/AvatarCanvas.kt")
+        )
+        val file = candidates.firstOrNull { it.exists() }
+        assertNotNull("AvatarCanvas.kt should exist", file)
+        val source = file!!.readText()
+        assertFalse("Hair hue slider must be removed", source.contains("avatar_hair_hue_slider"))
+        assertFalse("Slider component must be removed from AvatarCanvas", source.contains("Slider("))
+        assertFalse("customHueLabel must be removed", source.contains("customHueLabel"))
+    }
+
     @Test
     fun hairStylesAreStrictlyFilteredByGender() {
         val male = HairStyle.forGender(AvatarGender.MALE)

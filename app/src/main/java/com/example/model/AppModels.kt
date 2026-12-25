@@ -111,7 +111,13 @@ enum class EyeStyle(val id: String) {
     DETERMINED("determined"),
     HAPPY("happy"),
     SERIOUS("serious"),
-    WIDE("wide");
+    WIDE("wide"),
+    SLEEPY("sleepy"),
+    WINK("wink"),
+    OPEN_SMILE("open_smile"),
+    CAT("cat"),
+    HOODED("hooded"),
+    SPARKLE("sparkle");
 
     companion object {
         fun fromId(id: String): EyeStyle =

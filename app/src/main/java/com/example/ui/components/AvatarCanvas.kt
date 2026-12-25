@@ -28,12 +28,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,7 +46,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -68,21 +65,23 @@ val SKIN_SWATCHES = listOf(
 )
 val HAIR_SWATCHES = listOf(
     0xFF1A1A1E, 0xFF2C1B18, 0xFF4E3629, 0xFF6B4226,
-    0xFF8C5319, 0xFFB8860B, 0xFFE6C27A, 0xFFEA580C,
-    0xFFDC2626, 0xFFA52A2A, 0xFF16A34A, 0xFF0D9488,
-    0xFF2563EB, 0xFF7C3AED, 0xFFDB2777, 0xFF64748B,
-    0xFFE2E8F0
+    0xFF8C5319, 0xFFB8860B, 0xFFD9A441, 0xFFE6C27A,
+    0xFFEA580C, 0xFFDC2626, 0xFF9F1239, 0xFFA52A2A,
+    0xFF15803D, 0xFF16A34A, 0xFF0D9488, 0xFF0284C7,
+    0xFF2563EB, 0xFF4F46E5, 0xFF7C3AED, 0xFFDB2777,
+    0xFFF472B6, 0xFF64748B, 0xFF94A3B8, 0xFFE2E8F0
 )
 val EYE_SWATCHES = listOf(
-    0xFF221A14, 0xFF4E3629, 0xFF3B6E8C, 0xFF2563EB,
-    0xFF2F6F4E, 0xFF16A34A, 0xFF6B7280, 0xFF7C3AED,
-    0xFFD97706, 0xFF0D9488
+    0xFF221A14, 0xFF4E3629, 0xFF7C4D25, 0xFF3B6E8C,
+    0xFF2563EB, 0xFF0EA5E9, 0xFF2F6F4E, 0xFF16A34A,
+    0xFF6B7280, 0xFF7C3AED, 0xFFD97706, 0xFF0D9488
 )
 val SHIRT_SWATCHES = listOf(
-    0xFF1E293B, 0xFF334155, 0xFF2563EB, 0xFF0284C7,
-    0xFF0D9488, 0xFF1D6F5E, 0xFF16A34A, 0xFF65A30D,
-    0xFFCA8A04, 0xFFEA580C, 0xFFDC2626, 0xFF9F1239,
-    0xFF7C3AED, 0xFFDB2777, 0xFF78350F, 0xFFE2E8F0
+    0xFF18181B, 0xFF1E293B, 0xFF334155, 0xFF475569,
+    0xFF2563EB, 0xFF0284C7, 0xFF0D9488, 0xFF1D6F5E,
+    0xFF16A34A, 0xFF65A30D, 0xFFCA8A04, 0xFFEA580C,
+    0xFFDC2626, 0xFF9F1239, 0xFF7C3AED, 0xFF9333EA,
+    0xFFDB2777, 0xFF78350F, 0xFF94A3B8, 0xFFE2E8F0
 )
 
 @Composable
@@ -263,6 +262,71 @@ fun AvatarPortrait(
                     EyeStyle.HAPPY -> {
                         drawArc(Color(0xFF1F1D1C), 192f, 156f, false, Offset(ex - w * 0.046f, eyeY - h * 0.020f), Size(w * 0.092f, h * 0.048f), style = Stroke(w * 0.023f, cap = StrokeCap.Round))
                     }
+                    EyeStyle.OPEN_SMILE -> {
+                        drawArc(Color(0xFF171514), 192f, 156f, false, Offset(ex - w * 0.047f, eyeY - h * 0.024f), Size(w * 0.094f, h * 0.046f), style = Stroke(w * 0.021f, cap = StrokeCap.Round))
+                        drawCircle(Color.White.copy(alpha = 0.85f), w * 0.010f, Offset(ex - w * 0.022f, eyeY - h * 0.010f))
+                        drawArc(skinDeep.copy(alpha = 0.28f), 196f, 148f, false, Offset(ex - w * 0.036f, eyeY + h * 0.008f), Size(w * 0.072f, h * 0.024f), style = Stroke(w * 0.008f, cap = StrokeCap.Round))
+                    }
+                    EyeStyle.SLEEPY -> {
+                        val eh = h * 0.036f
+                        drawOval(Brush.verticalGradient(listOf(Color(0xFFD5DAE1), Color.White), eyeY - eh / 2f, eyeY + eh / 2f), Offset(ex - w * 0.046f, eyeY - eh * 0.10f), Size(w * 0.092f, eh))
+                        drawCircle(Brush.radialGradient(listOf(irisInner, eyeColor, irisEdge), Offset(ex, eyeY + eh * 0.35f), irisR * 0.82f), irisR * 0.78f, Offset(ex, eyeY + eh * 0.32f))
+                        drawCircle(Color(0xFF0E0E10), irisR * 0.38f, Offset(ex, eyeY + eh * 0.32f))
+                        drawCircle(Color.White, irisR * 0.17f, Offset(ex - irisR * 0.22f, eyeY + eh * 0.18f))
+                        // Droopy upper lid covering top half
+                        drawOval(skinShade, Offset(ex - w * 0.049f, eyeY - h * 0.030f), Size(w * 0.098f, h * 0.034f))
+                        drawArc(Color(0xFF1A1716), 190f, 160f, false, Offset(ex - w * 0.048f, eyeY - h * 0.016f), Size(w * 0.096f, h * 0.030f), style = Stroke(w * 0.017f, cap = StrokeCap.Round))
+                    }
+                    EyeStyle.WINK -> {
+                        if (idx == 0) {
+                            drawArc(Color(0xFF1F1D1C), 192f, 156f, false, Offset(ex - w * 0.047f, eyeY - h * 0.018f), Size(w * 0.094f, h * 0.044f), style = Stroke(w * 0.022f, cap = StrokeCap.Round))
+                            drawLine(Color(0xFF1F1D1C), Offset(ex - w * 0.044f, eyeY - h * 0.002f), Offset(ex - w * 0.058f, eyeY - h * 0.016f), w * 0.012f, StrokeCap.Round)
+                        } else {
+                            val eh = h * 0.056f
+                            drawOval(Brush.verticalGradient(listOf(Color(0xFFD5DAE1), Color(0xFFFAFAFC), Color.White), eyeY - eh / 2f, eyeY + eh / 2f), Offset(ex - w * 0.046f, eyeY - eh / 2f), Size(w * 0.092f, eh))
+                            drawCircle(Brush.radialGradient(listOf(irisInner, eyeColor, irisEdge), Offset(ex, eyeY + irisR * 0.10f), irisR * 1.05f), irisR, Offset(ex, eyeY))
+                            drawCircle(irisEdge, irisR, Offset(ex, eyeY), style = Stroke(w * 0.005f))
+                            drawCircle(Color(0xFF0B0C0E), irisR * 0.48f, Offset(ex, eyeY))
+                            drawCircle(Color.White, irisR * 0.25f, Offset(ex - irisR * 0.30f, eyeY - irisR * 0.28f))
+                            drawCircle(Color.White.copy(alpha = 0.80f), irisR * 0.11f, Offset(ex + irisR * 0.28f, eyeY + irisR * 0.26f))
+                            drawArc(Color(0xFF171514), 192f, 156f, false, Offset(ex - w * 0.048f, eyeY - eh * 0.56f), Size(w * 0.096f, eh * 0.62f), style = Stroke(if (isFemale) w * 0.017f else w * 0.013f, cap = StrokeCap.Round))
+                        }
+                    }
+                    EyeStyle.CAT -> {
+                        val eh = h * 0.046f
+                        val dir = if (idx == 0) -1f else 1f
+                        drawOval(Brush.verticalGradient(listOf(Color(0xFFD5DAE1), Color.White), eyeY - eh / 2f, eyeY + eh / 2f), Offset(ex - w * 0.048f, eyeY - eh / 2f), Size(w * 0.096f, eh))
+                        drawCircle(Brush.radialGradient(listOf(irisInner, eyeColor, irisEdge), Offset(ex, eyeY), irisR * 0.96f), irisR * 0.92f, Offset(ex, eyeY))
+                        drawCircle(irisEdge, irisR * 0.92f, Offset(ex, eyeY), style = Stroke(w * 0.005f))
+                        drawOval(Color(0xFF0B0C0E), Offset(ex - irisR * 0.26f, eyeY - irisR * 0.58f), Size(irisR * 0.52f, irisR * 1.16f))
+                        drawCircle(Color.White, irisR * 0.21f, Offset(ex - irisR * 0.26f, eyeY - irisR * 0.26f))
+                        drawArc(Color(0xFF141212), 190f, 160f, false, Offset(ex - w * 0.050f, eyeY - eh * 0.58f), Size(w * 0.100f, eh * 0.62f), style = Stroke(w * 0.018f, cap = StrokeCap.Round))
+                        // Upturned winged outer corner
+                        drawLine(Color(0xFF141212), Offset(ex + dir * w * 0.044f, eyeY - eh * 0.14f), Offset(ex + dir * w * 0.064f, eyeY - eh * 0.44f), w * 0.014f, StrokeCap.Round)
+                    }
+                    EyeStyle.HOODED -> {
+                        val eh = h * 0.044f
+                        drawOval(Brush.verticalGradient(listOf(Color(0xFFD2D7DF), Color.White), eyeY - eh / 2f, eyeY + eh / 2f), Offset(ex - w * 0.046f, eyeY - eh / 2f), Size(w * 0.092f, eh))
+                        drawCircle(Brush.radialGradient(listOf(irisInner, eyeColor, irisEdge), Offset(ex, eyeY), irisR * 0.90f), irisR * 0.88f, Offset(ex, eyeY))
+                        drawCircle(Color(0xFF0E0E10), irisR * 0.44f, Offset(ex, eyeY))
+                        drawCircle(Color.White, irisR * 0.20f, Offset(ex - irisR * 0.26f, eyeY - irisR * 0.24f))
+                        // Heavy soft hood lid fold
+                        drawArc(skinDeep.copy(alpha = 0.58f), 196f, 148f, false, Offset(ex - w * 0.052f, eyeY - h * 0.036f), Size(w * 0.104f, h * 0.036f), style = Stroke(w * 0.018f, cap = StrokeCap.Round))
+                        drawArc(Color(0xFF171514), 194f, 152f, false, Offset(ex - w * 0.048f, eyeY - eh * 0.52f), Size(w * 0.096f, eh * 0.46f), style = Stroke(w * 0.016f, cap = StrokeCap.Round))
+                    }
+                    EyeStyle.SPARKLE -> {
+                        val eh = h * 0.066f
+                        val bigR = irisR * 1.12f
+                        drawOval(Brush.verticalGradient(listOf(Color(0xFFDCE1E8), Color(0xFFFAFAFC), Color.White), eyeY - eh / 2f, eyeY + eh / 2f), Offset(ex - w * 0.049f, eyeY - eh / 2f), Size(w * 0.098f, eh))
+                        drawCircle(Brush.radialGradient(listOf(liftColor(eyeColor, 0.42f), eyeColor, irisEdge), Offset(ex, eyeY + bigR * 0.12f), bigR * 1.05f), bigR, Offset(ex, eyeY))
+                        drawCircle(irisEdge, bigR, Offset(ex, eyeY), style = Stroke(w * 0.006f))
+                        drawCircle(Color(0xFF0A0B0E), bigR * 0.46f, Offset(ex, eyeY))
+                        // Starlight multi-glint highlights
+                        drawCircle(Color.White, bigR * 0.28f, Offset(ex - bigR * 0.30f, eyeY - bigR * 0.28f))
+                        drawCircle(Color.White.copy(alpha = 0.90f), bigR * 0.14f, Offset(ex + bigR * 0.30f, eyeY + bigR * 0.28f))
+                        drawCircle(Color.White.copy(alpha = 0.72f), bigR * 0.09f, Offset(ex + bigR * 0.28f, eyeY - bigR * 0.26f))
+                        drawArc(Color(0xFF171514), 190f, 160f, false, Offset(ex - w * 0.050f, eyeY - eh * 0.56f), Size(w * 0.100f, eh * 0.60f), style = Stroke(if (isFemale) w * 0.018f else w * 0.014f, cap = StrokeCap.Round))
+                    }
                     EyeStyle.SERIOUS -> {
                         drawOval(Brush.verticalGradient(listOf(Color(0xFFDDE1E7), Color.White)), Offset(ex - w * 0.046f, eyeY - h * 0.020f), Size(w * 0.092f, h * 0.040f))
                         drawCircle(Brush.radialGradient(listOf(irisInner, eyeColor, irisEdge), Offset(ex, eyeY), irisR * 0.88f), irisR * 0.85f, Offset(ex, eyeY))
@@ -272,13 +336,11 @@ fun AvatarPortrait(
                     }
                     else -> {
                         val eh = if (config.eyeStyle == EyeStyle.WIDE) h * 0.068f else h * 0.054f
-                        // Sclera with top eyelid shadow
                         drawOval(
                             brush = Brush.verticalGradient(listOf(Color(0xFFD5DAE1), Color(0xFFFAFAFC), Color.White), eyeY - eh / 2f, eyeY + eh / 2f),
                             topLeft = Offset(ex - w * 0.046f, eyeY - eh / 2f),
                             size = Size(w * 0.092f, eh)
                         )
-                        // Radial iris with dark limbal ring + bright inner glint
                         drawCircle(
                             brush = Brush.radialGradient(listOf(irisInner, eyeColor, irisEdge), Offset(ex, eyeY + irisR * 0.10f), irisR * 1.05f),
                             radius = irisR,
@@ -286,10 +348,8 @@ fun AvatarPortrait(
                         )
                         drawCircle(irisEdge, irisR, Offset(ex, eyeY), style = Stroke(w * 0.005f))
                         drawCircle(Color(0xFF0B0C0E), irisR * 0.48f, Offset(ex, eyeY))
-                        // Twin catchlights for lifelike sparkle
                         drawCircle(Color.White, irisR * 0.24f, Offset(ex - irisR * 0.30f, eyeY - irisR * 0.28f))
                         drawCircle(Color.White.copy(alpha = 0.78f), irisR * 0.11f, Offset(ex + irisR * 0.28f, eyeY + irisR * 0.26f))
-                        // Upper lash line
                         drawArc(Color(0xFF171514), 192f, 156f, false, Offset(ex - w * 0.048f, eyeY - eh * 0.56f), Size(w * 0.096f, eh * 0.62f), style = Stroke(if (isFemale) w * 0.017f else w * 0.013f, cap = StrokeCap.Round))
                         if (isFemale) {
                             val dir = if (idx == 0) -1f else 1f
@@ -338,16 +398,6 @@ fun AvatarEditorDialog(
         val validHair = if (initialAvatar.hairStyle.gender == initialAvatar.gender) initialAvatar.hairStyle else HairStyle.defaultFor(initialAvatar.gender)
         val validAcc = if (initialAvatar.accessory.genderFilter == null || initialAvatar.accessory.genderFilter == initialAvatar.gender) initialAvatar.accessory else AccessoryStyle.NONE
         mutableStateOf(initialAvatar.copy(hairStyle = validHair, accessory = validAcc))
-    }
-    var hairHue by remember(initialAvatar) {
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(Color(initialAvatar.hairColorHex).toArgb(), hsv)
-        mutableFloatStateOf(hsv[0])
-    }
-    var shirtHue by remember(initialAvatar) {
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(Color(initialAvatar.shirtColorHex).toArgb(), hsv)
-        mutableFloatStateOf(hsv[0])
     }
 
     val genderHairStyles = remember(draft.gender) { HairStyle.forGender(draft.gender) }
@@ -415,17 +465,7 @@ fun AvatarEditorDialog(
                     Text(strings.hairColorLabel, style = MaterialTheme.typography.titleSmall)
                     ColorSwatchRow(HAIR_SWATCHES, draft.hairColorHex) { hex ->
                         draft = draft.copy(hairColorHex = hex)
-                        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(Color(hex).toArgb(), hsv); hairHue = hsv[0]
                     }
-                    Slider(
-                        value = hairHue,
-                        onValueChange = { h ->
-                            hairHue = h
-                            draft = draft.copy(hairColorHex = android.graphics.Color.HSVToColor(floatArrayOf(h, 0.78f, 0.72f)).toLong() and 0xFFFFFFFFL)
-                        },
-                        valueRange = 0f..360f,
-                        modifier = Modifier.fillMaxWidth().testTag("avatar_hair_hue_slider")
-                    )
 
                     Text(strings.eyeStyleLabel, style = MaterialTheme.typography.titleSmall)
                     FlowRow(
@@ -468,18 +508,7 @@ fun AvatarEditorDialog(
                     Text(strings.shirtColorLabel, style = MaterialTheme.typography.titleSmall)
                     ColorSwatchRow(SHIRT_SWATCHES, draft.shirtColorHex) { hex ->
                         draft = draft.copy(shirtColorHex = hex)
-                        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(Color(hex).toArgb(), hsv); shirtHue = hsv[0]
                     }
-                    Text(strings.customHueLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Slider(
-                        value = shirtHue,
-                        onValueChange = { h ->
-                            shirtHue = h
-                            draft = draft.copy(shirtColorHex = android.graphics.Color.HSVToColor(floatArrayOf(h, 0.72f, 0.78f)).toLong() and 0xFFFFFFFFL)
-                        },
-                        valueRange = 0f..360f,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                     Spacer(Modifier.height(6.dp))
                 }
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
