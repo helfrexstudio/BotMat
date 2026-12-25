@@ -74,6 +74,54 @@ data class AppliedMove(
     val isGameOver: Boolean get() = isCheckmate || isStalemate || isInsufficientMaterial || isHalfMoveDraw
 }
 
+private const val TT_EXACT = 0
+private const val TT_LOWER = 1
+private const val TT_UPPER = 2
+private const val MAX_TT_SIZE = 32768
+private const val MAX_KILLER_PLY = 16
+private const val INF = 30000
+private const val MATE_SCORE = 19000
+
+private data class TTEntry(
+    val depth: Int,
+    val score: Int,
+    val flag: Int,
+    val bestMoveKey: Int
+)
+
+private class SearchContext(val deadlineNanos: Long) {
+    val tt = HashMap<Long, TTEntry>(4096)
+    val killer1 = IntArray(MAX_KILLER_PLY) { -1 }
+    val killer2 = IntArray(MAX_KILLER_PLY) { -1 }
+    var nodes = 0
+    var timedOut = false
+
+    fun checkTime() {
+        nodes++
+        if (nodes and 1023 == 0 && deadlineNanos > 0L && System.nanoTime() >= deadlineNanos) {
+            timedOut = true
+        }
+    }
+
+    fun recordKiller(ply: Int, moveKey: Int) {
+        if (ply in 0 until MAX_KILLER_PLY && killer1[ply] != moveKey) {
+            killer2[ply] = killer1[ply]
+            killer1[ply] = moveKey
+        }
+    }
+
+    fun storeTT(hash: Long, depth: Int, score: Int, flag: Int, bestMoveKey: Int) {
+        if (tt.size >= MAX_TT_SIZE) {
+            // Simple bounded clear to avoid memory spikes on mobile
+            if (depth >= 2) tt.clear() else return
+        }
+        val prev = tt[hash]
+        if (prev == null || depth >= prev.depth) {
+            tt[hash] = TTEntry(depth, score, flag, bestMoveKey)
+        }
+    }
+}
+
 object ChessEngine {
     const val CASTLE_WK = 1
     const val CASTLE_WQ = 2
@@ -98,78 +146,106 @@ object ChessEngine {
 
     private val PAWN_PST = intArrayOf(
          0,  0,  0,  0,  0,  0,  0,  0,
-        50, 50, 50, 50, 50, 50, 50, 50,
-        10, 10, 20, 30, 30, 20, 10, 10,
-         5,  5, 10, 28, 28, 10,  5,  5,
-         0,  0,  0, 24, 24,  0,  0,  0,
-         5, -5,-10,  0,  0,-10, -5,  5,
+        55, 55, 55, 55, 55, 55, 55, 55,
+        14, 14, 24, 34, 34, 24, 14, 14,
+         6,  6, 12, 30, 30, 12,  6,  6,
+         0,  0,  2, 26, 26,  2,  0,  0,
+         5, -4, -8,  0,  0, -8, -4,  5,
          5, 10, 10,-20,-20, 10, 10,  5,
          0,  0,  0,  0,  0,  0,  0,  0
     )
     private val KNIGHT_PST = intArrayOf(
         -50,-40,-30,-30,-30,-30,-40,-50,
-        -40,-20,  0,  0,  0,  0,-20,-40,
-        -30,  0, 12, 16, 16, 12,  0,-30,
-        -30,  5, 16, 22, 22, 16,  5,-30,
-        -30,  0, 16, 22, 22, 16,  0,-30,
-        -30,  5, 12, 16, 16, 12,  5,-30,
-        -40,-20,  0,  5,  5,  0,-20,-40,
+        -40,-20,  0,  2,  2,  0,-20,-40,
+        -30,  2, 14, 18, 18, 14,  2,-30,
+        -30,  6, 18, 24, 24, 18,  6,-30,
+        -30,  2, 18, 24, 24, 18,  2,-30,
+        -30,  6, 14, 18, 18, 14,  6,-30,
+        -40,-20,  0,  6,  6,  0,-20,-40,
         -50,-40,-30,-30,-30,-30,-40,-50
     )
     private val BISHOP_PST = intArrayOf(
         -20,-10,-10,-10,-10,-10,-10,-20,
-        -10,  0,  0,  0,  0,  0,  0,-10,
-        -10,  0,  6, 12, 12,  6,  0,-10,
-        -10,  5,  8, 14, 14,  8,  5,-10,
-        -10,  0, 12, 14, 14, 12,  0,-10,
+        -10,  2,  0,  0,  0,  0,  2,-10,
+        -10,  0,  8, 12, 12,  8,  0,-10,
+        -10,  6, 10, 16, 16, 10,  6,-10,
+        -10,  0, 12, 16, 16, 12,  0,-10,
         -10, 10, 10, 10, 10, 10, 10,-10,
-        -10,  6,  0,  0,  0,  0,  6,-10,
+        -10,  8,  0,  0,  0,  0,  8,-10,
         -20,-10,-10,-10,-10,-10,-10,-20
     )
     private val ROOK_PST = intArrayOf(
-         0,  0,  0,  0,  0,  0,  0,  0,
-         5, 12, 12, 12, 12, 12, 12,  5,
-        -5,  0,  0,  0,  0,  0,  0, -5,
-        -5,  0,  0,  0,  0,  0,  0, -5,
-        -5,  0,  0,  0,  0,  0,  0, -5,
-        -5,  0,  0,  0,  0,  0,  0, -5,
-        -5,  0,  0,  0,  0,  0,  0, -5,
-         0,  0,  0,  6,  6,  0,  0,  0
+         0,  0,  0,  2,  2,  0,  0,  0,
+         8, 14, 14, 14, 14, 14, 14,  8,
+        -4,  0,  0,  0,  0,  0,  0, -4,
+        -4,  0,  0,  0,  0,  0,  0, -4,
+        -4,  0,  0,  0,  0,  0,  0, -4,
+        -4,  0,  0,  0,  0,  0,  0, -4,
+        -4,  0,  0,  0,  0,  0,  0, -4,
+         0,  0,  2,  8,  8,  2,  0,  0
     )
     private val QUEEN_PST = intArrayOf(
         -20,-10,-10, -5, -5,-10,-10,-20,
         -10,  0,  0,  0,  0,  0,  0,-10,
         -10,  0,  5,  5,  5,  5,  0,-10,
-         -5,  0,  5,  5,  5,  5,  0, -5,
-          0,  0,  5,  5,  5,  5,  0, -5,
+         -5,  0,  5,  6,  6,  5,  0, -5,
+          0,  0,  5,  6,  6,  5,  0, -5,
         -10,  5,  5,  5,  5,  5,  0,-10,
         -10,  0,  5,  0,  0,  0,  0,-10,
         -20,-10,-10, -5, -5,-10,-10,-20
     )
-    private val KING_PST = intArrayOf(
+    private val KING_MG_PST = intArrayOf(
         -30,-40,-40,-50,-50,-40,-40,-30,
         -30,-40,-40,-50,-50,-40,-40,-30,
         -30,-40,-40,-50,-50,-40,-40,-30,
         -30,-40,-40,-50,-50,-40,-40,-30,
         -20,-30,-30,-40,-40,-30,-30,-20,
         -10,-20,-20,-20,-20,-20,-20,-10,
-         20, 20,  0,  0,  0,  0, 20, 20,
-         20, 32, 10,  0,  0, 10, 32, 20
+         18, 22,  0,  0,  0,  0, 22, 18,
+         22, 34, 12,  0,  0, 12, 34, 22
+    )
+    private val KING_EG_PST = intArrayOf(
+        -50,-35,-25,-20,-20,-25,-35,-50,
+        -30,-15,  0,  8,  8,  0,-15,-30,
+        -20,  0, 16, 26, 26, 16,  0,-20,
+        -20,  4, 24, 34, 34, 24,  4,-20,
+        -20,  4, 24, 34, 34, 24,  4,-20,
+        -20,  0, 16, 24, 24, 16,  0,-20,
+        -30,-15,  0,  4,  4,  0,-15,-30,
+        -50,-35,-25,-20,-20,-25,-35,-50
     )
 
-    private val BOOK_OPENING_MOVES = mapOf(
-        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -" to setOf("e2e4", "d2d4", "c2c4", "g1f3", "b1c3", "g2g3"),
-        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -" to setOf("e7e5", "c7c5", "e7e6", "c7c6", "d7d5", "g8f6", "d7d6"),
-        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3" to setOf("e7e5", "c7c5", "e7e6", "c7c6", "d7d5", "g8f6", "d7d6"),
-        "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq -" to setOf("d7d5", "g8f6", "e7e6", "f7f5", "c7c5", "g7g6"),
-        "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq d3" to setOf("d7d5", "g8f6", "e7e6", "f7f5", "c7c5", "g7g6"),
-        "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -" to setOf("g1f3", "b1c3", "f2f4", "f1c4", "d2d4"),
-        "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -" to setOf("g1f3", "b1c3", "c2c3", "d2d4"),
-        "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq -" to setOf("b8c6", "g8f6", "d7d6"),
-        "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -" to setOf("f1b5", "f1c4", "d2d4", "b1c3"),
-        "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq -" to setOf("c2c4", "g1f3", "c1f4", "b1c3"),
-        "rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR b KQkq -" to setOf("e7e5", "c7c5", "g8f6", "e7e6")
-    )
+    // Passed pawn bonus by distance advanced (rank 0..7 from mover's view; index = row for white)
+    private val PASSED_PAWN_BONUS = intArrayOf(0, 110, 72, 42, 22, 12, 6, 0)
+
+    // Deterministic Zobrist hash tables
+    private val ZOBRIST_PIECES: Array<LongArray> = Array(13) { LongArray(64) }
+    private val ZOBRIST_CASTLE: LongArray = LongArray(16)
+    private val ZOBRIST_EP: LongArray = LongArray(9)
+    private val ZOBRIST_SIDE: Long
+
+    init {
+        val rng = Random(20261225L)
+        for (p in 0..12) for (sq in 0..63) ZOBRIST_PIECES[p][sq] = rng.nextLong()
+        for (c in 0..15) ZOBRIST_CASTLE[c] = rng.nextLong()
+        for (f in 0..8) ZOBRIST_EP[f] = rng.nextLong()
+        ZOBRIST_SIDE = rng.nextLong()
+    }
+
+    private fun computeZobrist(state: ChessState): Long {
+        var h = 0L
+        for (sq in 0..63) {
+            val p = state.board[sq]
+            if (p != 0) h = h xor ZOBRIST_PIECES[p + 6][sq]
+        }
+        h = h xor ZOBRIST_CASTLE[state.castlingRights and 15]
+        h = h xor if (state.enPassantSquare >= 0) ZOBRIST_EP[colOf(state.enPassantSquare)] else ZOBRIST_EP[8]
+        if (state.sideToMove == PieceColor.BLACK) h = h xor ZOBRIST_SIDE
+        return h
+    }
+
+    private fun moveKey(move: ChessMove): Int =
+        (move.from shl 9) or (move.to shl 3) or (move.promotion?.value ?: 0)
 
     fun rowOf(sq: Int): Int = sq / 8
     fun colOf(sq: Int): Int = sq % 8
@@ -254,7 +330,8 @@ object ChessEngine {
         return sb.toString()
     }
 
-    private fun fenPositionKey(state: ChessState): String = toFen(state).split(" ").take(4).joinToString(" ")
+    private fun fenPositionKey(state: ChessState): String =
+        toFen(state).split(" ").take(4).joinToString(" ")
 
     fun findKing(board: List<Int>, color: PieceColor): Int {
         val target = if (color == PieceColor.WHITE) PieceType.KING.value else -PieceType.KING.value
@@ -564,82 +641,391 @@ object ChessEngine {
         return minors.size <= 1
     }
 
+    /**
+     * Tapered positional evaluation (White-positive centipawns):
+     * Combines material, midgame/endgame PST, bishop pair, passed/doubled/isolated pawns,
+     * rook on open/semi-open file & 7th rank, knight outposts, king pawn shield, and mobility.
+     */
     fun evaluate(state: ChessState): Int {
+        val board = state.board
+        var nonPawnMaterial = 0
+        var wBishops = 0
+        var bBishops = 0
+        var wKingSq = -1
+        var bKingSq = -1
+        val wPawnFiles = IntArray(8)
+        val bPawnFiles = IntArray(8)
         var score = 0
+
         for (sq in 0..63) {
-            val p = state.board[sq]
+            val p = board[sq]
             if (p == 0) continue
             val isWhite = p > 0
             val absP = abs(p)
-            val pstIndex = if (isWhite) sq else (7 - rowOf(sq)) * 8 + colOf(sq)
-            val pst = when (absP) {
-                1 -> PAWN_PST[pstIndex]; 2 -> KNIGHT_PST[pstIndex]; 3 -> BISHOP_PST[pstIndex]
-                4 -> ROOK_PST[pstIndex]; 5 -> QUEEN_PST[pstIndex]; 6 -> KING_PST[pstIndex]; else -> 0
+            val c = colOf(sq)
+            when (absP) {
+                1 -> if (isWhite) wPawnFiles[c]++ else bPawnFiles[c]++
+                2 -> nonPawnMaterial += 320
+                3 -> { nonPawnMaterial += 335; if (isWhite) wBishops++ else bBishops++ }
+                4 -> nonPawnMaterial += 500
+                5 -> nonPawnMaterial += 900
+                6 -> if (isWhite) wKingSq = sq else bKingSq = sq
             }
-            val valWithPos = PIECE_VALUES[absP] + pst
-            score += if (isWhite) valWithPos else -valWithPos
         }
+
+        // Phase: 256 = pure middlegame, 0 = pure endgame
+        val phase = min(256, (nonPawnMaterial * 256) / 6200)
+
+        for (sq in 0..63) {
+            val p = board[sq]
+            if (p == 0) continue
+            val isWhite = p > 0
+            val absP = abs(p)
+            val r = rowOf(sq)
+            val c = colOf(sq)
+            val pstIndex = if (isWhite) sq else (7 - r) * 8 + c
+
+            val pst = when (absP) {
+                1 -> PAWN_PST[pstIndex]
+                2 -> KNIGHT_PST[pstIndex]
+                3 -> BISHOP_PST[pstIndex]
+                4 -> ROOK_PST[pstIndex]
+                5 -> QUEEN_PST[pstIndex]
+                6 -> ((KING_MG_PST[pstIndex] * phase) + (KING_EG_PST[pstIndex] * (256 - phase))) / 256
+                else -> 0
+            }
+
+            var pieceBonus = PIECE_VALUES[absP] + pst
+
+            when (absP) {
+                1 -> {
+                    // Passed pawn detection
+                    if (isWhite) {
+                        var passed = true
+                        for (rr in 0 until r) {
+                            for (cc in max(0, c - 1)..min(7, c + 1)) {
+                                if (board[indexOf(rr, cc)] == -1) { passed = false; break }
+                            }
+                            if (!passed) break
+                        }
+                        if (passed) {
+                            val egScale = 1 + (256 - phase) / 256
+                            pieceBonus += PASSED_PAWN_BONUS[r] * egScale
+                        }
+                    } else {
+                        var passed = true
+                        for (rr in (r + 1)..7) {
+                            for (cc in max(0, c - 1)..min(7, c + 1)) {
+                                if (board[indexOf(rr, cc)] == 1) { passed = false; break }
+                            }
+                            if (!passed) break
+                        }
+                        if (passed) {
+                            val egScale = 1 + (256 - phase) / 256
+                            pieceBonus += PASSED_PAWN_BONUS[7 - r] * egScale
+                        }
+                    }
+                }
+                2 -> {
+                    // Knight outpost & lightweight mobility
+                    val mob = countKnightMobility(board, sq, isWhite)
+                    pieceBonus += (mob - 4) * 4
+                    if (isWhite && r in 2..4 && c in 2..5) {
+                        val pawnSup = (r < 7 && ((c > 0 && board[indexOf(r + 1, c - 1)] == 1) || (c < 7 && board[indexOf(r + 1, c + 1)] == 1)))
+                        if (pawnSup && !hasEnemyPawnAttackAhead(board, r, c, true)) pieceBonus += 18
+                    } else if (!isWhite && r in 3..5 && c in 2..5) {
+                        val pawnSup = (r > 0 && ((c > 0 && board[indexOf(r - 1, c - 1)] == -1) || (c < 7 && board[indexOf(r - 1, c + 1)] == -1)))
+                        if (pawnSup && !hasEnemyPawnAttackAhead(board, r, c, false)) pieceBonus += 18
+                    }
+                }
+                3 -> {
+                    val mob = countSliderMobility(board, sq, r, c, BISHOP_DIRS, isWhite)
+                    pieceBonus += (mob - 6) * 4
+                }
+                4 -> {
+                    val ownPawns = if (isWhite) wPawnFiles[c] else bPawnFiles[c]
+                    val oppPawns = if (isWhite) bPawnFiles[c] else wPawnFiles[c]
+                    if (ownPawns == 0) pieceBonus += if (oppPawns == 0) 24 else 12
+                    if ((isWhite && r == 1) || (!isWhite && r == 6)) pieceBonus += 20
+                    val mob = countSliderMobility(board, sq, r, c, ROOK_DIRS, isWhite)
+                    pieceBonus += (mob - 7) * 2
+                }
+            }
+            score += if (isWhite) pieceBonus else -pieceBonus
+        }
+
+        // Bishop pair bonus
+        if (wBishops >= 2) score += 35
+        if (bBishops >= 2) score -= 35
+
+        // Pawn structure: doubled & isolated
+        for (c in 0..7) {
+            if (wPawnFiles[c] > 1) score -= (wPawnFiles[c] - 1) * 16
+            if (bPawnFiles[c] > 1) score += (bPawnFiles[c] - 1) * 16
+            if (wPawnFiles[c] > 0 && (c == 0 || wPawnFiles[c - 1] == 0) && (c == 7 || wPawnFiles[c + 1] == 0)) score -= 14
+            if (bPawnFiles[c] > 0 && (c == 0 || bPawnFiles[c - 1] == 0) && (c == 7 || bPawnFiles[c + 1] == 0)) score += 14
+        }
+
+        // Middlegame King Pawn Shield bonus
+        if (phase > 80) {
+            if (wKingSq != -1) score += (kingShieldBonus(board, wKingSq, true) * phase) / 256
+            if (bKingSq != -1) score -= (kingShieldBonus(board, bKingSq, false) * phase) / 256
+        }
+
         return score
     }
 
-    private fun orderMoves(state: ChessState, moves: List<ChessMove>): List<ChessMove> =
-        moves.sortedByDescending { move ->
-            val target = abs(state.board[move.to])
-            val attacker = abs(state.board[move.from])
-            var s = 0
-            if (target > 0) s += 10 * PIECE_VALUES[target] - PIECE_VALUES[attacker]
-            if (move.promotion != null) s += 800
-            if (rowOf(move.to) in 2..5 && colOf(move.to) in 2..5) s += 15
-            s
+    private fun hasEnemyPawnAttackAhead(board: List<Int>, r: Int, c: Int, isWhite: Boolean): Boolean {
+        val enemyPawn = if (isWhite) -1 else 1
+        if (isWhite) {
+            for (rr in 0 until r) {
+                if (c > 0 && board[indexOf(rr, c - 1)] == enemyPawn) return true
+                if (c < 7 && board[indexOf(rr, c + 1)] == enemyPawn) return true
+            }
+        } else {
+            for (rr in (r + 1)..7) {
+                if (c > 0 && board[indexOf(rr, c - 1)] == enemyPawn) return true
+                if (c < 7 && board[indexOf(rr, c + 1)] == enemyPawn) return true
+            }
         }
-
-    private fun negamax(state: ChessState, depth: Int, alphaInit: Int, beta: Int): Int {
-        var alpha = alphaInit
-        val legal = generateLegalMoves(state)
-        if (legal.isEmpty()) return if (isInCheck(state)) -19000 - depth * 100 else 0
-        if (depth <= 0) return quiescence(state, alpha, beta, 2)
-        var best = -30000
-        for (move in orderMoves(state, legal)) {
-            val score = -negamax(makeMoveUnchecked(state, move), depth - 1, -beta, -alpha)
-            if (score > best) best = score
-            if (score > alpha) alpha = score
-            if (alpha >= beta) break
-        }
-        return best
+        return false
     }
 
-    private fun quiescence(state: ChessState, alphaInit: Int, beta: Int, qDepth: Int): Int {
+    private fun kingShieldBonus(board: List<Int>, kingSq: Int, isWhite: Boolean): Int {
+        val kr = rowOf(kingSq)
+        val kc = colOf(kingSq)
+        if (isWhite && kr < 6) return -18
+        if (!isWhite && kr > 1) return -18
+        val shieldRow = if (isWhite) kr - 1 else kr + 1
+        val pawnCode = if (isWhite) 1 else -1
+        var bonus = 0
+        for (dc in -1..1) {
+            val nc = kc + dc
+            if (nc in 0..7 && shieldRow in 0..7) {
+                if (board[indexOf(shieldRow, nc)] == pawnCode) bonus += 14
+                else if ((isWhite && shieldRow > 0 && board[indexOf(shieldRow - 1, nc)] == pawnCode) ||
+                    (!isWhite && shieldRow < 7 && board[indexOf(shieldRow + 1, nc)] == pawnCode)
+                ) bonus += 6
+            }
+        }
+        return bonus
+    }
+
+    private fun countKnightMobility(board: List<Int>, sq: Int, isWhite: Boolean): Int {
+        val r = rowOf(sq); val c = colOf(sq)
+        var count = 0
+        for ((dr, dc) in KNIGHT_OFFSETS) {
+            val nr = r + dr; val nc = c + dc
+            if (isValidSquare(nr, nc)) {
+                val t = board[indexOf(nr, nc)]
+                if (t == 0 || (t > 0) != isWhite) count++
+            }
+        }
+        return count
+    }
+
+    private fun countSliderMobility(
+        board: List<Int>, sq: Int, r: Int, c: Int, dirs: Array<Pair<Int, Int>>, isWhite: Boolean
+    ): Int {
+        var count = 0
+        for ((dr, dc) in dirs) {
+            var nr = r + dr; var nc = c + dc
+            while (isValidSquare(nr, nc)) {
+                val t = board[indexOf(nr, nc)]
+                if (t == 0) count++
+                else {
+                    if ((t > 0) != isWhite) count++
+                    break
+                }
+                nr += dr; nc += dc
+            }
+        }
+        return count
+    }
+
+    private fun orderMoves(
+        state: ChessState,
+        moves: List<ChessMove>,
+        ttBestKey: Int = -1,
+        killer1: Int = -1,
+        killer2: Int = -1
+    ): List<ChessMove> = moves.sortedByDescending { move ->
+        val mk = moveKey(move)
+        if (mk == ttBestKey) return@sortedByDescending 100000
+        val target = abs(state.board[move.to])
+        val attacker = abs(state.board[move.from])
+        var s = 0
+        if (target > 0) s += 10000 + 16 * PIECE_VALUES[target] - PIECE_VALUES[attacker]
+        else if (attacker == 1 && move.to == state.enPassantSquare) s += 10500
+        if (move.promotion != null) s += 8000 + PIECE_VALUES[move.promotion.value]
+        if (s == 0) {
+            if (mk == killer1) s += 7000
+            else if (mk == killer2) s += 6500
+        }
+        if (attacker == 6 && abs(colOf(move.to) - colOf(move.from)) == 2) s += 550
+        if (rowOf(move.to) in 2..5 && colOf(move.to) in 2..5) s += 18
+        s
+    }
+
+    private fun negamax(
+        state: ChessState,
+        depth: Int,
+        ply: Int,
+        alphaInit: Int,
+        betaInit: Int,
+        ctx: SearchContext
+    ): Int {
+        ctx.checkTime()
+        if (ctx.timedOut) return 0
+
+        if (state.halfMoveClock >= 100) return 0
+
+        val hash = computeZobrist(state)
         var alpha = alphaInit
+        var beta = betaInit
+        var ttBestKey = -1
+
+        ctx.tt[hash]?.let { entry ->
+            ttBestKey = entry.bestMoveKey
+            if (entry.depth >= depth) {
+                when (entry.flag) {
+                    TT_EXACT -> return entry.score
+                    TT_LOWER -> if (entry.score > alpha) alpha = entry.score
+                    TT_UPPER -> if (entry.score < beta) beta = entry.score
+                }
+                if (alpha >= beta) return entry.score
+            }
+        }
+
+        val inCheck = isInCheck(state)
+        val extDepth = if (inCheck && ply < 8) depth + 1 else depth
+        if (extDepth <= 0) return quiescence(state, alpha, beta, 4, ctx)
+
+        val legal = generateLegalMoves(state)
+        if (legal.isEmpty()) return if (inCheck) -MATE_SCORE + ply * 50 else 0
+
+        val k1 = if (ply in 0 until MAX_KILLER_PLY) ctx.killer1[ply] else -1
+        val k2 = if (ply in 0 until MAX_KILLER_PLY) ctx.killer2[ply] else -1
+        val ordered = orderMoves(state, legal, ttBestKey, k1, k2)
+
+        var bestScore = -INF
+        var bestKey = moveKey(ordered.first())
+        val origAlpha = alpha
+
+        for (move in ordered) {
+            val next = makeMoveUnchecked(state, move)
+            val score = -negamax(next, extDepth - 1, ply + 1, -beta, -alpha, ctx)
+            if (ctx.timedOut) return 0
+            if (score > bestScore) {
+                bestScore = score
+                bestKey = moveKey(move)
+            }
+            if (score > alpha) alpha = score
+            if (alpha >= beta) {
+                if (state.board[move.to] == 0 && move.promotion == null) {
+                    ctx.recordKiller(ply, bestKey)
+                }
+                break
+            }
+        }
+
+        val flag = when {
+            bestScore <= origAlpha -> TT_UPPER
+            bestScore >= beta -> TT_LOWER
+            else -> TT_EXACT
+        }
+        ctx.storeTT(hash, depth, bestScore, flag, bestKey)
+        return bestScore
+    }
+
+    private fun quiescence(state: ChessState, alphaInit: Int, beta: Int, qDepth: Int, ctx: SearchContext): Int {
+        ctx.checkTime()
+        if (ctx.timedOut) return 0
+
+        var alpha = alphaInit
+        val inCheck = isInCheck(state)
         val standPat = evaluate(state) * if (state.sideToMove == PieceColor.WHITE) 1 else -1
-        if (standPat >= beta) return beta
-        if (alpha < standPat) alpha = standPat
+
+        if (!inCheck) {
+            if (standPat >= beta) return beta
+            if (standPat + 1050 < alpha) return alpha // delta pruning
+            if (alpha < standPat) alpha = standPat
+        }
         if (qDepth <= 0) return standPat
-        val captures = generateLegalMoves(state).filter { state.board[it.to] != 0 || it.promotion != null }
-        for (move in orderMoves(state, captures)) {
-            val score = -quiescence(makeMoveUnchecked(state, move), -beta, -alpha, qDepth - 1)
+
+        val moves = if (inCheck) {
+            generateLegalMoves(state)
+        } else {
+            generateLegalMoves(state).filter {
+                state.board[it.to] != 0 || it.promotion != null ||
+                    (abs(state.board[it.from]) == 1 && it.to == state.enPassantSquare)
+            }
+        }
+        if (inCheck && moves.isEmpty()) return -MATE_SCORE + 400
+
+        for (move in orderMoves(state, moves)) {
+            if (!inCheck && move.promotion == null) {
+                val capVal = PIECE_VALUES[abs(state.board[move.to])]
+                if (standPat + capVal + 200 < alpha) continue
+            }
+            val score = -quiescence(makeMoveUnchecked(state, move), -beta, -alpha, qDepth - 1, ctx)
+            if (ctx.timedOut) return 0
             if (score >= beta) return beta
             if (score > alpha) alpha = score
         }
         return alpha
     }
 
-    fun findBestMove(state: ChessState, depth: Int = 2): Pair<ChessMove?, Int> {
+    /**
+     * Iterative deepening search with transposition table, killer moves, quiescence, and time budget.
+     */
+    fun searchRootScored(
+        state: ChessState,
+        maxDepth: Int = 3,
+        timeBudgetMs: Long = 450L
+    ): List<Pair<ChessMove, Int>> {
         val legal = generateLegalMoves(state)
-        if (legal.isEmpty()) return null to 0
-        var bestMove = legal.first()
-        var bestScore = -30000
-        var alpha = -30000
-        for (move in orderMoves(state, legal)) {
-            val score = -negamax(makeMoveUnchecked(state, move), depth - 1, -30000, -alpha)
-            if (score > bestScore) { bestScore = score; bestMove = move }
-            if (score > alpha) alpha = score
+        if (legal.isEmpty()) return emptyList()
+        if (legal.size == 1) return listOf(legal.first() to 0)
+
+        val deadline = if (timeBudgetMs > 0) System.nanoTime() + timeBudgetMs * 1_000_000L else 0L
+        val ctx = SearchContext(deadline)
+        var lastCompleted = legal.map { it to 0 }
+        var pvKey = -1
+
+        for (depth in 1..maxDepth.coerceAtLeast(1)) {
+            val ordered = orderMoves(state, legal, pvKey)
+            val currentScores = ArrayList<Pair<ChessMove, Int>>(ordered.size)
+            var completed = true
+
+            for (move in ordered) {
+                val next = makeMoveUnchecked(state, move)
+                val sc = -negamax(next, depth - 1, 1, -INF, INF, ctx)
+                if (ctx.timedOut && depth > 1) {
+                    completed = false
+                    break
+                }
+                currentScores.add(move to sc)
+            }
+
+            if (completed && currentScores.isNotEmpty()) {
+                currentScores.sortByDescending { it.second }
+                lastCompleted = currentScores
+                pvKey = moveKey(currentScores.first().first)
+                // Stop early if forced mate found
+                if (currentScores.first().second >= MATE_SCORE - 500) break
+            } else {
+                break
+            }
         }
-        return bestMove to bestScore
+        return lastCompleted
     }
 
-    /**
-     * Returns a legal move that delivers immediate checkmate, or null if none exists.
-     */
+    fun findBestMove(state: ChessState, depth: Int = 3, timeBudgetMs: Long = 500L): Pair<ChessMove?, Int> {
+        val scored = searchRootScored(state, maxDepth = depth, timeBudgetMs = timeBudgetMs)
+        return scored.firstOrNull()?.let { it.first to it.second } ?: (null to 0)
+    }
+
     fun findMateIn1(state: ChessState): ChessMove? {
         val legal = generateLegalMoves(state)
         for (m in legal) {
@@ -651,11 +1037,6 @@ object ChessEngine {
         return null
     }
 
-    /**
-     * Strictly verifies whether [firstMove] forces checkmate in 2 (opponent has legal replies,
-     * and EVERY single legal opponent reply allows an immediate mate-in-1).
-     * Returns (bestDefenseMove, matingReply) if strictly forced, or null otherwise.
-     */
     fun verifyForcedMateIn2(state: ChessState, firstMove: ChessMove): Pair<ChessMove, ChessMove>? {
         val legal1 = generateLegalMoves(state)
         if (legal1.none { it.from == firstMove.from && it.to == firstMove.to && (it.promotion == firstMove.promotion || (firstMove.promotion == null && it.promotion == PieceType.QUEEN)) }) {
@@ -663,17 +1044,16 @@ object ChessEngine {
         }
         val after1 = makeMoveUnchecked(state, firstMove)
         val replies = generateLegalMoves(after1)
-        if (replies.isEmpty()) return null // already mate-in-1 or stalemate
+        if (replies.isEmpty()) return null
         var chosenReply: ChessMove? = null
         var chosenMate: ChessMove? = null
         for (reply in replies) {
             val afterReply = makeMoveUnchecked(after1, reply)
-            val mate = findMateIn1(afterReply) ?: return null // opponent escaped!
+            val mate = findMateIn1(afterReply) ?: return null
             if (chosenReply == null) {
                 chosenReply = reply
                 chosenMate = mate
             } else if (after1.board[reply.to] != 0 && after1.board[chosenReply.to] == 0) {
-                // Prefer showing the most forcing capture reply (e.g. sacrificing into recapture)
                 chosenReply = reply
                 chosenMate = mate
             }
@@ -681,10 +1061,6 @@ object ChessEngine {
         return if (chosenReply != null && chosenMate != null) chosenReply to chosenMate else null
     }
 
-    /**
-     * Strictly verifies a forced mate-in-3 line [m1, r1, m2, r2, m3] OR checks if m1 forces mate in <= 3
-     * against all legal opponent replies.
-     */
     fun verifyForcedMateIn3(state: ChessState, firstMove: ChessMove): Boolean {
         val after1 = makeMoveUnchecked(state, firstMove)
         val replies1 = generateLegalMoves(after1)
@@ -698,43 +1074,67 @@ object ChessEngine {
         return true
     }
 
+    /**
+     * Accurately Elo-calibrated chess move selector (1..2500 Elo), 100% offline.
+     */
     fun pickEloMove(state: ChessState, elo: Int): ChessMove? {
         val legal = generateLegalMoves(state)
         if (legal.isEmpty()) return null
         if (legal.size == 1) return legal.first()
         val clamped = elo.coerceIn(1, 2500)
-        if (clamped < 250 && Random.nextFloat() < 0.78f) return legal.random()
-        val depth = when { clamped < 900 -> 1; clamped < 1850 -> 2; else -> 3 }
-        val scored = orderMoves(state, legal).take(16).map { move ->
-            move to -negamax(makeMoveUnchecked(state, move), depth - 1, -30000, 30000)
-        }.sortedByDescending { it.second }
-        val pickIndex = when {
-            clamped >= 2200 -> 0
-            clamped >= 1800 -> if (Random.nextFloat() < 0.85f) 0 else min(1, scored.lastIndex)
-            clamped >= 1300 -> {
-                val r = Random.nextFloat()
-                when { r < 0.65f -> 0; r < 0.90f -> min(1, scored.lastIndex); else -> min(2, scored.lastIndex) }
-            }
-            clamped >= 700 -> Random.nextInt(min(4, scored.size))
-            else -> Random.nextInt(min(scored.size, max(3, scored.size / 2)))
+
+        // Low beginner: natural mistakes, occasional legal capture
+        if (clamped < 250) {
+            val captures = legal.filter { state.board[it.to] != 0 }
+            if (captures.isNotEmpty() && Random.nextFloat() < 0.25f) return captures.random()
+            return legal.random()
         }
-        return scored[pickIndex].first
+
+        // Always notice immediate Mate-in-1 at Elo >= 450
+        if (clamped >= 450) {
+            findMateIn1(state)?.let { mateMove ->
+                if (clamped >= 700 || Random.nextFloat() < 0.75f) return mateMove
+            }
+        }
+
+        val (depth, budgetMs) = when {
+            clamped < 650 -> 1 to 100L
+            clamped < 1200 -> 2 to 200L
+            clamped < 1750 -> 3 to 350L
+            clamped < 2150 -> 4 to 500L
+            else -> 4 to 850L
+        }
+
+        val scored = searchRootScored(state, maxDepth = depth, timeBudgetMs = budgetMs)
+        if (scored.isEmpty()) return legal.random()
+        val bestScore = scored.first().second
+
+        // Select realistically based on Elo window (without hanging pieces recklessly at higher Elo)
+        val pool = when {
+            clamped >= 2200 -> scored.take(1)
+            clamped >= 1850 -> scored.filter { bestScore - it.second <= 25 }.ifEmpty { scored.take(1) }
+            clamped >= 1400 -> scored.filter { bestScore - it.second <= 65 }.take(3).ifEmpty { scored.take(1) }
+            clamped >= 900 -> scored.filter { bestScore - it.second <= 140 }.take(4).ifEmpty { scored.take(2) }
+            clamped >= 550 -> scored.take(min(5, scored.size))
+            else -> scored.take(min(scored.size, max(4, scored.size / 2)))
+        }
+        return if (clamped >= 1850 && Random.nextFloat() < 0.85f) pool.first().first else pool.random().first
     }
 
     /**
-     * Pre-trained offline chess bot move selector (works with zero internet / zero AI API calls).
-     * Combines classic opening book theory with Elo-calibrated tactical search.
+     * Strong offline trained bot move selector combining expanded opening theory + Elo search.
      */
     fun pickOfflineTrainedMove(state: ChessState, elo: Int): ChessMove? {
         val legal = generateLegalMoves(state)
         if (legal.isEmpty()) return null
         if (legal.size == 1) return legal.first()
         val clamped = elo.coerceIn(1, 2500)
-        if (state.fullMoveNumber <= 5 && clamped >= 650) {
-            val bookSet = BOOK_OPENING_MOVES[fenPositionKey(state)]
+        if (state.fullMoveNumber <= 8 && clamped >= 650) {
+            val bookSet = ChessCoachAnalyzer.BOOK_OPENING_MOVES[fenPositionKey(state)]
             if (!bookSet.isNullOrEmpty()) {
                 val matching = legal.filter { it.toUci() in bookSet }
-                if (matching.isNotEmpty() && Random.nextFloat() < 0.85f) {
+                val bookChance = if (clamped >= 1800) 0.92f else 0.78f
+                if (matching.isNotEmpty() && Random.nextFloat() < bookChance) {
                     return matching.random()
                 }
             }
@@ -745,26 +1145,16 @@ object ChessEngine {
     fun findThreatMove(state: ChessState): ChessMove? {
         if (isInCheck(state)) return null
         val flipped = state.copy(sideToMove = state.sideToMove.opposite(), enPassantSquare = -1)
-        val (threat, score) = findBestMove(flipped, depth = 2)
+        val (threat, score) = findBestMove(flipped, depth = 2, timeBudgetMs = 200L)
         return if (score > 80) threat else null
     }
 
     fun isBookMove(stateBefore: ChessState, move: ChessMove): Boolean {
-        if (stateBefore.fullMoveNumber > 5) return false
-        val set = BOOK_OPENING_MOVES[fenPositionKey(stateBefore)] ?: return false
+        if (stateBefore.fullMoveNumber > 8) return false
+        val set = ChessCoachAnalyzer.BOOK_OPENING_MOVES[fenPositionKey(stateBefore)] ?: return false
         return move.toUci() in set
     }
 
-    /**
-     * Classifies a player move based on lookahead foresight:
-     * - BOOK: recognized opening theory move.
-     * - BRILLIANT (!!): checkmate, genuine sacrifice winning decisively 3-ply+, or unique forced mate in 2/3.
-     * - GOOD (!): anticipates opponent's reply & follow-up (2-ply+), beating ordinary alternatives by >= 55 cp
-     *             or winning material/tactical advantage after opponent's best defense.
-     * - NORMAL (!?): solid everyday move without deep tactical breakthrough or serious error.
-     * - MISTAKE (?): meaningful error (eval loss >= 140 cp).
-     * - BLUNDER (??): major blunder (eval loss >= 280 cp or allows forced mate).
-     */
     fun classifyMove(
         stateBefore: ChessState, move: ChessMove, applied: AppliedMove,
         bestMoveBefore: ChessMove?, bestScoreBefore: Int
@@ -775,14 +1165,8 @@ object ChessEngine {
         val legal = generateLegalMoves(stateBefore)
         val evalBeforeStatic = evaluate(stateBefore) * if (stateBefore.sideToMove == PieceColor.WHITE) 1 else -1
 
-        // Score top candidate moves with 2-ply search to know how unique/strong this move really is
-        val candidates = orderMoves(stateBefore, legal).take(12)
-        val topScores = candidates.map { cand ->
-            val sc = -negamax(makeMoveUnchecked(stateBefore, cand), 1, -30000, 30000)
-            cand to sc
-        }.sortedByDescending { it.second }
-
-        val playedScore = -negamax(applied.newState, 1, -30000, 30000)
+        val topScores = searchRootScored(stateBefore, maxDepth = 2, timeBudgetMs = 180L)
+        val playedScore = -negamax(applied.newState, 1, 1, -INF, INF, SearchContext(0L))
         val topScore = max(bestScoreBefore, topScores.firstOrNull()?.second ?: playedScore)
         val secondBestScore = topScores.getOrNull(1)?.second ?: (playedScore - 150)
         val evalLoss = topScore - playedScore
@@ -793,26 +1177,22 @@ object ChessEngine {
         val sacrificed = materialAfter < materialBefore - 150 &&
             (stateBefore.board[move.to] == 0 || abs(stateBefore.board[move.from]) > abs(stateBefore.board[move.to]))
 
-        // Check for forced 2-move or 3-move win (depth-3 confirmation only for strong/sacrifice candidates)
         val isUniqueTop = (move == bestMoveBefore || evalLoss <= 18)
-        if (sacrificed && evalLoss <= 40) {
-            val deepAfter = -negamax(applied.newState, 2, -30000, 30000)
-            if (deepAfter >= 260 || deepAfter >= 15000) return MoveBadge.BRILLIANT
+        if (sacrificed && evalLoss <= 45) {
+            val deepAfter = -negamax(applied.newState, 2, 1, -INF, INF, SearchContext(0L))
+            if (deepAfter >= 240 || deepAfter >= MATE_SCORE - 4000) return MoveBadge.BRILLIANT
         }
-        if (isUniqueTop && (gapOverSecond >= 200 || playedScore >= 15000)) {
+        if (isUniqueTop && (gapOverSecond >= 200 || playedScore >= MATE_SCORE - 4000)) {
             if (verifyForcedMateIn2(stateBefore, move) != null) return MoveBadge.BRILLIANT
             if (gapOverSecond >= 260 && (applied.isCheck || stateBefore.board[move.to] != 0 || sacrificed)) {
-                val deepCheck = -negamax(applied.newState, 2, -30000, 30000)
+                val deepCheck = -negamax(applied.newState, 2, 1, -INF, INF, SearchContext(0L))
                 if (deepCheck >= 280) return MoveBadge.BRILLIANT
             }
         }
 
-        // Serious errors first
-        if (evalLoss >= 280 || (playedScore <= -15000 && topScore > -15000)) return MoveBadge.BLUNDER
+        if (evalLoss >= 280 || (playedScore <= -(MATE_SCORE - 4000) && topScore > -(MATE_SCORE - 4000))) return MoveBadge.BLUNDER
         if (evalLoss >= 140) return MoveBadge.MISTAKE
 
-        // GOOD (!) only when the move shows real 2-ply tactical/positional foresight:
-        // clearly beats the second-best move OR creates a tangible net gain after opponent's reply.
         val netGainAfterReply = playedScore - evalBeforeStatic
         val showsTwoMoveForesight = isUniqueTop && (
             gapOverSecond >= 55 ||
@@ -834,26 +1214,8 @@ object ChessEngine {
         return total
     }
 
-    fun detectOpeningName(sanHistory: List<String>): String? {
-        if (sanHistory.isEmpty()) return null
-        val joined = sanHistory.take(6).joinToString(" ")
-        return when {
-            joined.startsWith("e4 e5 Nf3 Nc6 Bb5") -> "Ruy Lopez"
-            joined.startsWith("e4 e5 Nf3 Nc6 Bc4") -> "Italian Game"
-            joined.startsWith("e4 e5 Nf3 Nc6 d4") -> "Scotch Game"
-            joined.startsWith("e4 e5 f4") -> "King's Gambit"
-            joined.startsWith("e4 c5") -> "Sicilian Defense"
-            joined.startsWith("e4 e6") -> "French Defense"
-            joined.startsWith("e4 c6") -> "Caro-Kann Defense"
-            joined.startsWith("e4 d5") -> "Scandinavian Defense"
-            joined.startsWith("d4 d5 c4") -> "Queen's Gambit"
-            joined.startsWith("d4 Nf6 c4 g6") -> "King's Indian Defense"
-            joined.startsWith("c4") -> "English Opening"
-            joined.startsWith("e4") -> "King's Pawn Opening"
-            joined.startsWith("d4") -> "Queen's Pawn Opening"
-            else -> null
-        }
-    }
+    fun detectOpeningName(sanHistory: List<String>): String? =
+        ChessCoachAnalyzer.detectOpeningName(sanHistory)
 
     fun countMaterialDiff(board: List<Int>): Int {
         var diff = 0

@@ -2,23 +2,27 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val BotMatEmerald = Color(0xFF4F8A46)
-val BotMatEmeraldLight = Color(0xFF77B36B)
-val BotMatGold = Color(0xFFD4A857)
+val BotMatGrayPrimaryLight = Color(0xFF2E3136)
+val BotMatGraySecondaryLight = Color(0xFF4F545E)
+val BotMatGrayTertiaryLight = Color(0xFF6E737D)
 
-val LightBg = Color(0xFFF3F4F6)
+val BotMatGrayPrimaryDark = Color(0xFFD4D7DC)
+val BotMatGraySecondaryDark = Color(0xFFA2A8B3)
+val BotMatGrayTertiaryDark = Color(0xFF8C929E)
+
+val LightBg = Color(0xFFF2F3F5)
 val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFE7E9EE)
-val LightOnBg = Color(0xFF1A1D21)
-val LightOnSurfaceMuted = Color(0xFF5A616C)
-val LightOutline = Color(0xFFD1D5DB)
+val LightSurfaceVariant = Color(0xFFE4E6EA)
+val LightOnBg = Color(0xFF1A1C20)
+val LightOnSurfaceMuted = Color(0xFF5C616B)
+val LightOutline = Color(0xFFCFD3DA)
 
-val DarkGrayBg = Color(0xFF2B2D31)
-val DarkGraySurface = Color(0xFF35383E)
-val DarkGraySurfaceHigh = Color(0xFF3F424A)
-val DarkLightGrayText = Color(0xFFE5E7EB)
-val DarkLightGrayMuted = Color(0xFFC0C5CE)
-val DarkGrayOutline = Color(0xFF4B5059)
+val DarkGrayBg = Color(0xFF1D1F22)
+val DarkGraySurface = Color(0xFF272A2F)
+val DarkGraySurfaceHigh = Color(0xFF33373E)
+val DarkLightGrayText = Color(0xFFECEDF0)
+val DarkLightGrayMuted = Color(0xFFB5BAC4)
+val DarkGrayOutline = Color(0xFF494E57)
 
 val SpeechBubbleBg = Color(0xFFFFFFFF)
 val SpeechBubbleText = Color(0xFF111111)

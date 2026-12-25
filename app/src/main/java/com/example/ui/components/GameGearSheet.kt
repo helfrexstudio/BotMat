@@ -59,7 +59,7 @@ fun GameGearDialog(
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 when (mode) {
-                    GameMode.BOT, GameMode.OFFLINE_BOT, GameMode.LEARN -> {
+                    GameMode.BOT, GameMode.LEARN -> {
                         ToggleOptionRow(Icons.Outlined.TrendingUp, strings.suggestionArrows, showSuggestions, onToggleSuggestions, "toggle_suggestions")
                         ToggleOptionRow(Icons.Outlined.WarningAmber, strings.threatArrows, showThreats, onToggleThreats, "toggle_threats")
                         ToggleOptionRow(Icons.Outlined.AutoAwesome, strings.moveSymbols, showMoveSymbols, onToggleMoveSymbols, "toggle_move_symbols")

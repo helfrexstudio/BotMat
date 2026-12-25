@@ -1,14 +1,9 @@
 package com.example.model
 
-enum class ApiProvider(val id: String, val displayName: String, val defaultModel: String) {
-    GEMINI("gemini", "Gemini API", "gemini-2.5-flash"),
-    OPENROUTER("openrouter", "OpenRouter API", "google/gemini-2.0-flash-001")
-}
-
-enum class AppLanguage(val code: String, val nativeName: String, val aiLanguageName: String) {
-    ENGLISH("en", "English", "English"),
-    TURKISH("tr", "Türkçe", "Turkish"),
-    RUSSIAN("ru", "Русский", "Russian");
+enum class AppLanguage(val code: String, val nativeName: String) {
+    ENGLISH("en", "English"),
+    TURKISH("tr", "Türkçe"),
+    RUSSIAN("ru", "Русский");
 
     companion object {
         fun fromCode(code: String): AppLanguage =
@@ -77,6 +72,10 @@ enum class HairStyle(val id: String, val gender: AvatarGender) {
     AFRO("afro", AvatarGender.MALE),
     SLICK_BACK("slick_back", AvatarGender.MALE),
     BALD("bald", AvatarGender.MALE),
+    UNDERCUT("undercut", AvatarGender.MALE),
+    MAN_BUN("man_bun", AvatarGender.MALE),
+    DREADS("dreads", AvatarGender.MALE),
+    CREW_CUT("crew_cut", AvatarGender.MALE),
 
     // Female styles
     LONG("long", AvatarGender.FEMALE),
@@ -88,7 +87,11 @@ enum class HairStyle(val id: String, val gender: AvatarGender) {
     BRAIDS("braids", AvatarGender.FEMALE),
     PIXIE("pixie", AvatarGender.FEMALE),
     BANGS("bangs", AvatarGender.FEMALE),
-    SPACE_BUNS("space_buns", AvatarGender.FEMALE);
+    SPACE_BUNS("space_buns", AvatarGender.FEMALE),
+    HALF_UP("half_up", AvatarGender.FEMALE),
+    CHIGNON("chignon", AvatarGender.FEMALE),
+    LOB("lob", AvatarGender.FEMALE),
+    AFRO_PUFF("afro_puff", AvatarGender.FEMALE);
 
     companion object {
         fun fromId(id: String): HairStyle =
@@ -122,16 +125,26 @@ enum class AccessoryStyle(val id: String, val genderFilter: AvatarGender? = null
     ROUND_GLASSES("round_glasses"),
     SUNGLASSES("sunglasses"),
     AVIATORS("aviators"),
+    MONOCLE("monocle"),
     CAP("cap"),
     BEANIE("beanie"),
     FEDORA("fedora"),
+    BERET("beret"),
+    BUCKET_HAT("bucket_hat"),
+    BANDANA("bandana"),
     HEADSET("headset"),
+    EARBUDS("earbuds"),
     CROWN("crown"),
     SCARF("scarf"),
     TIE("tie", AvatarGender.MALE),
+    MUSTACHE("mustache", AvatarGender.MALE),
+    BEARD("beard", AvatarGender.MALE),
+    GOATEE("goatee", AvatarGender.MALE),
     BOW("bow", AvatarGender.FEMALE),
     EARRINGS("earrings", AvatarGender.FEMALE),
-    HEADBAND("headband", AvatarGender.FEMALE);
+    HEADBAND("headband", AvatarGender.FEMALE),
+    CHOKER("choker", AvatarGender.FEMALE),
+    HAIRPIN("hairpin", AvatarGender.FEMALE);
 
     companion object {
         fun fromId(id: String): AccessoryStyle =
@@ -222,7 +235,6 @@ enum class MainTab {
 
 enum class GameMode {
     BOT,
-    OFFLINE_BOT,
     ONLINE,
     PUZZLE,
     LEARN
@@ -260,15 +272,10 @@ enum class PuzzleDifficulty {
 }
 
 data class BotMatSettings(
-    val isOnboarded: Boolean = false,
-    val apiProvider: ApiProvider = ApiProvider.GEMINI,
-    val apiKey: String = "",
-    val modelName: String = ApiProvider.GEMINI.defaultModel,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val boardTheme: BoardTheme = BoardTheme.GREEN_WHITE,
     val selectedCoach: CoachType = CoachType.MAN,
-    val botElo: Int = 800,
-    val offlineBotElo: Int = 900,
+    val botElo: Int = 900,
     val botAvatar: AvatarConfig = AvatarConfig(
         gender = AvatarGender.MALE,
         skinColorHex = 0xFFC68642,
@@ -278,16 +285,6 @@ data class BotMatSettings(
         eyeColorHex = 0xFF2C5F2D,
         accessory = AccessoryStyle.CROWN,
         shirtColorHex = 0xFF1D6F5E
-    ),
-    val offlineBotAvatar: AvatarConfig = AvatarConfig(
-        gender = AvatarGender.FEMALE,
-        skinColorHex = 0xFFF1C27D,
-        hairStyle = HairStyle.WAVES,
-        hairColorHex = 0xFF4E3629,
-        eyeStyle = EyeStyle.ALMOND,
-        eyeColorHex = 0xFF2563EB,
-        accessory = AccessoryStyle.ROUND_GLASSES,
-        shirtColorHex = 0xFF334155
     ),
     val coachAvatars: Map<CoachType, AvatarConfig> = CoachType.entries.associateWith { it.defaultAvatar },
     val solvedPuzzleIds: Set<Int> = emptySet(),

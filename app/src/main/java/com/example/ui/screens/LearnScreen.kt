@@ -130,7 +130,7 @@ fun LearnScreen(
             )
             LearnFeatureCard(
                 icon = Icons.Filled.MenuBook,
-                title = "En Passant & Special Rules",
+                title = strings.enPassantTitle,
                 body = strings.enPassantLesson
             )
             LearnFeatureCard(

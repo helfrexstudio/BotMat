@@ -26,30 +26,31 @@ class PuzzleBankAndEngineTest {
     }
 
     @Test
-    fun verifyAll300PuzzlesAreUniqueDiverseAndMathematicallyValid() {
+    fun verifyAll500PuzzlesAreUniqueDiverseAndMathematicallyValid() {
         val puzzles = PuzzleBank.allPuzzles
         val e = puzzles.count { it.difficulty == PuzzleDifficulty.EASY }
         val m = puzzles.count { it.difficulty == PuzzleDifficulty.MEDIUM }
         val h = puzzles.count { it.difficulty == PuzzleDifficulty.HARD }
         val b = puzzles.count { it.difficulty == PuzzleDifficulty.BRILLIANT }
         val themes = puzzles.groupingBy { it.themeTag }.eachCount()
-        println("Puzzle breakdown: E=$e M=$m H=$h B=$b")
-        println("Themes: $themes")
+        println("Puzzle breakdown: E=$e M=$m H=$h B=$b total=${puzzles.size}")
+        println("Themes (${themes.size}): $themes")
 
-        assertEquals("Puzzle count must be 300 (got E=$e M=$m H=$h B=$b)", 300, puzzles.size)
-        assertEquals(90, e)
-        assertEquals(90, m)
-        assertEquals(60, h)
-        assertEquals(60, b)
+        assertEquals("Puzzle count must be 500 (got E=$e M=$m H=$h B=$b)", 500, puzzles.size)
+        assertEquals(140, e)
+        assertEquals(140, m)
+        assertEquals(110, h)
+        assertEquals(110, b)
 
         val uniquePositions = puzzles.map { it.fen.split(" ").take(2).joinToString(" ") }.toSet()
-        assertEquals("All 300 puzzles must have unique board positions", 300, uniquePositions.size)
+        assertEquals("All 500 puzzles must have unique board positions", 500, uniquePositions.size)
 
-        // Verify genuine diversity (not repetitive rook back-rank mates!)
-        assertTrue("Expected at least 10 distinct tactical themes, got ${themes.size}: $themes", themes.size >= 10)
-        assertTrue("Expected Knight forks in puzzle bank", (themes["knight_fork"] ?: 0) + (themes["royal_fork"] ?: 0) >= 20)
-        assertTrue("Expected Brilliant windmill puzzles", (themes["brilliant_windmill"] ?: 0) >= 8)
-        assertTrue("Expected back_rank mates to stay small (<=20% of 300)", (themes["back_rank"] ?: 0) <= 60)
+        // Verify genuine tactical diversity & strict cap preventing repetitive clusters
+        assertTrue("Expected at least 26 distinct tactical themes, got ${themes.size}: $themes", themes.size >= 26)
+        assertTrue("Expected Knight forks in puzzle bank", (themes["knight_fork"] ?: 0) + (themes["royal_fork"] ?: 0) >= 24)
+        assertTrue("Expected Brilliant windmill puzzles", (themes["brilliant_windmill"] ?: 0) + (themes["brilliant_alt_windmill"] ?: 0) >= 12)
+        val maxTheme = themes.maxByOrNull { it.value }
+        assertTrue("No single theme should repeat >25 times (got ${maxTheme?.key}=${maxTheme?.value}): $themes", (maxTheme?.value ?: 0) <= 25)
 
         puzzles.forEachIndexed { idx, puzzle ->
             assertEquals(idx + 1, puzzle.id)
@@ -67,8 +68,8 @@ class PuzzleBankAndEngineTest {
                 puzzle.themeTag.contains("decoy") ||
                 puzzle.themeTag.contains("sac")
 
-            if (puzzle.themeTag == "brilliant_windmill") {
-                assertEquals("Windmill puzzle ${puzzle.id} must be 7-ply (4 checks, 3 forced king replies)", 7, puzzle.solutionUci.size)
+            if (puzzle.themeTag.contains("windmill")) {
+                assertEquals("Windmill puzzle ${puzzle.id} must be 7-ply", 7, puzzle.solutionUci.size)
                 for ((ply, uci) in puzzle.solutionUci.withIndex()) {
                     val mv = ChessEngine.parseUci(uci)!!
                     val app = ChessEngine.applyMove(state, mv)
@@ -79,7 +80,7 @@ class PuzzleBankAndEngineTest {
                     state = app!!.newState
                 }
                 val gain = materialFor(state.board, moverColor) - startMat
-                assertTrue("Windmill puzzle ${puzzle.id} must win Queen+Rook (>=1200 cp), got $gain", gain >= 1200)
+                assertTrue("Windmill puzzle ${puzzle.id} must win Q+R (>=1200 cp), got $gain", gain >= 1200)
             } else if (isMatePuzzle && puzzle.solutionUci.size == 1) {
                 val move = ChessEngine.parseUci(puzzle.solutionUci[0])!!
                 val applied = ChessEngine.applyMove(state, move)
@@ -97,7 +98,6 @@ class PuzzleBankAndEngineTest {
                 }
                 assertTrue("Puzzle ${puzzle.id} final move MUST deliver real checkmate", ChessEngine.isInCheck(state, state.sideToMove) && ChessEngine.generateLegalMoves(state).isEmpty())
             } else {
-                // Tactical material-winning sequence (fork / skewer / discovered win)
                 assertTrue("Tactic puzzle ${puzzle.id} must have >= 3 plies", puzzle.solutionUci.size >= 3)
                 for ((ply, uci) in puzzle.solutionUci.withIndex()) {
                     val mv = ChessEngine.parseUci(uci)!!
@@ -112,6 +112,21 @@ class PuzzleBankAndEngineTest {
                 assertTrue("Tactic puzzle ${puzzle.id} (${puzzle.themeTag}) must win decisive material (>=450 cp), got $gain", gain >= 450)
             }
         }
+    }
+
+    @Test
+    fun verifyStrongBotFindsMateIn1AndCapturesFreeQueen() {
+        val realMate1 = ChessEngine.parseFen("6k1/5ppp/8/8/2B5/5Q2/5PPP/6K1 w - - 0 1")
+        val bestMate = ChessEngine.pickOfflineTrainedMove(realMate1, 1200)
+        assertNotNull(bestMate)
+        val mateApp = ChessEngine.applyMove(realMate1, bestMate!!)!!
+        assertTrue("Bot at Elo 1200 must immediately play Qxf7#", mateApp.isCheckmate)
+
+        // Hanging Black Queen on d5 capturable by White Queen on d1
+        val freeQueen = ChessEngine.parseFen("4k3/8/8/3q4/8/8/8/3Q2K1 w - - 0 1")
+        val cap = ChessEngine.pickOfflineTrainedMove(freeQueen, 2000)
+        assertNotNull(cap)
+        assertEquals("d1d5", cap!!.toUci())
     }
 
     @Test

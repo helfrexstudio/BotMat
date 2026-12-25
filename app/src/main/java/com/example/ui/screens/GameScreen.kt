@@ -80,7 +80,6 @@ fun GameScreen(
     // Avatar stays in its TRUE chosen colors; background stays neutral GRAY in dark mode!
     val opponentAvatar = when (game.mode) {
         GameMode.BOT -> settings.botAvatar
-        GameMode.OFFLINE_BOT -> settings.offlineBotAvatar
         GameMode.LEARN, GameMode.PUZZLE -> settings.coachAvatars[settings.selectedCoach] ?: settings.selectedCoach.defaultAvatar
         GameMode.ONLINE -> settings.botAvatar
     }
@@ -207,7 +206,7 @@ fun GameScreen(
                             text = if (playerMaterialLead > 0) "+$playerMaterialLead" else "$playerMaterialLead",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (playerMaterialLead > 0) Color(0xFF4F8A46) else Color(0xFFDC2626)
+                            color = if (playerMaterialLead > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else if (game.moveBadge != null && settings.showMoveSymbols && game.mode != GameMode.ONLINE) {
                         val badge = game.moveBadge.second

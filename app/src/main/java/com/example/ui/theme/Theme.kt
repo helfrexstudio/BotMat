@@ -8,16 +8,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val BotMatDarkColorScheme = darkColorScheme(
-    primary = Color(0xFFD1D5DB),
-    onPrimary = Color(0xFF1E2024),
-    primaryContainer = Color(0xFF454952),
-    onPrimaryContainer = Color(0xFFECEEF2),
-    secondary = BotMatEmeraldLight,
-    onSecondary = Color(0xFF142214),
-    secondaryContainer = Color(0xFF3A4E38),
-    onSecondaryContainer = Color(0xFFDDF3DA),
-    tertiary = BotMatGold,
-    onTertiary = Color(0xFF221A0B),
+    primary = BotMatGrayPrimaryDark,
+    onPrimary = Color(0xFF15171A),
+    primaryContainer = Color(0xFF3E424A),
+    onPrimaryContainer = Color(0xFFF0F1F4),
+    secondary = BotMatGraySecondaryDark,
+    onSecondary = Color(0xFF1A1C20),
+    secondaryContainer = Color(0xFF373B42),
+    onSecondaryContainer = Color(0xFFE4E6EB),
+    tertiary = BotMatGrayTertiaryDark,
+    onTertiary = Color(0xFF181A1E),
     background = DarkGrayBg,
     onBackground = DarkLightGrayText,
     surface = DarkGraySurface,
@@ -25,21 +25,21 @@ private val BotMatDarkColorScheme = darkColorScheme(
     surfaceVariant = DarkGraySurfaceHigh,
     onSurfaceVariant = DarkLightGrayMuted,
     outline = DarkGrayOutline,
-    outlineVariant = Color(0xFF3F434B),
-    error = Color(0xFFEF6B6B),
-    onError = Color(0xFF2D0A0A)
+    outlineVariant = Color(0xFF3C4048),
+    error = Color(0xFFD4D7DC),
+    onError = Color(0xFF1A1C20)
 )
 
 private val BotMatLightColorScheme = lightColorScheme(
-    primary = BotMatEmerald,
+    primary = BotMatGrayPrimaryLight,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD9EED6),
-    onPrimaryContainer = Color(0xFF1A3A16),
-    secondary = Color(0xFF3B4351),
+    primaryContainer = Color(0xFFDCDFE5),
+    onPrimaryContainer = Color(0xFF1E2025),
+    secondary = BotMatGraySecondaryLight,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE4E7ED),
-    onSecondaryContainer = Color(0xFF1F242D),
-    tertiary = BotMatGold,
+    secondaryContainer = Color(0xFFE6E8EC),
+    onSecondaryContainer = Color(0xFF23262C),
+    tertiary = BotMatGrayTertiaryLight,
     onTertiary = Color.White,
     background = LightBg,
     onBackground = LightOnBg,
@@ -48,8 +48,8 @@ private val BotMatLightColorScheme = lightColorScheme(
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightOnSurfaceMuted,
     outline = LightOutline,
-    outlineVariant = Color(0xFFE5E7EB),
-    error = Color(0xFFDC2626),
+    outlineVariant = Color(0xFFE1E4E9),
+    error = Color(0xFF42464E),
     onError = Color.White
 )
 

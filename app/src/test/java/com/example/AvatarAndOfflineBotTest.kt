@@ -16,12 +16,16 @@ class AvatarAndOfflineBotTest {
         val male = HairStyle.forGender(AvatarGender.MALE)
         val female = HairStyle.forGender(AvatarGender.FEMALE)
 
-        assertEquals(10, male.size)
-        assertEquals(10, female.size)
+        assertEquals(14, male.size)
+        assertEquals(14, female.size)
         assertTrue(male.all { it.gender == AvatarGender.MALE })
         assertTrue(female.all { it.gender == AvatarGender.FEMALE })
         assertTrue(male.intersect(female.toSet()).isEmpty())
         assertEquals(HairStyle.entries.size, male.size + female.size)
+        assertTrue(HairStyle.UNDERCUT in male)
+        assertTrue(HairStyle.MAN_BUN in male)
+        assertTrue(HairStyle.HALF_UP in female)
+        assertTrue(HairStyle.LOB in female)
     }
 
     @Test
@@ -39,6 +43,21 @@ class AvatarAndOfflineBotTest {
         assertFalse(AccessoryStyle.EARRINGS in maleAcc)
         assertTrue(AccessoryStyle.HEADBAND in femaleAcc)
         assertFalse(AccessoryStyle.HEADBAND in maleAcc)
+        assertTrue(AccessoryStyle.CHOKER in femaleAcc)
+        assertFalse(AccessoryStyle.CHOKER in maleAcc)
+        assertTrue(AccessoryStyle.HAIRPIN in femaleAcc)
+        assertFalse(AccessoryStyle.HAIRPIN in maleAcc)
+        assertTrue(AccessoryStyle.BEARD in maleAcc)
+        assertFalse(AccessoryStyle.BEARD in femaleAcc)
+        assertTrue(AccessoryStyle.MUSTACHE in maleAcc)
+        assertFalse(AccessoryStyle.MUSTACHE in femaleAcc)
+        assertTrue(AccessoryStyle.GOATEE in maleAcc)
+        assertFalse(AccessoryStyle.GOATEE in femaleAcc)
+        assertTrue(AccessoryStyle.BERET in maleAcc && AccessoryStyle.BERET in femaleAcc)
+        assertTrue(AccessoryStyle.MONOCLE in maleAcc && AccessoryStyle.MONOCLE in femaleAcc)
+        assertTrue(AccessoryStyle.EARBUDS in maleAcc && AccessoryStyle.EARBUDS in femaleAcc)
+        assertTrue(AccessoryStyle.BUCKET_HAT in maleAcc && AccessoryStyle.BUCKET_HAT in femaleAcc)
+        assertTrue(AccessoryStyle.BANDANA in maleAcc && AccessoryStyle.BANDANA in femaleAcc)
     }
 
     @Test

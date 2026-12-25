@@ -21,11 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.OfflineBolt
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -37,7 +34,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,25 +56,19 @@ import kotlin.math.roundToInt
 fun BotSetupScreen(
     settings: BotMatSettings,
     strings: LocalizedStrings,
-    onAiBotEloChange: (Int) -> Unit,
-    onOfflineBotEloChange: (Int) -> Unit,
-    onAiBotAvatarSave: (AvatarConfig) -> Unit,
-    onOfflineBotAvatarSave: (AvatarConfig) -> Unit,
-    onStartAiBotMatch: (PieceColor?) -> Unit,
-    onStartOfflineBotMatch: (PieceColor?) -> Unit,
+    onBotEloChange: (Int) -> Unit,
+    onBotAvatarSave: (AvatarConfig) -> Unit,
+    onStartBotMatch: (PieceColor?) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
 
-    // 0 = AI tab (online Gemini/OpenRouter), 1 = BOT tab (100% offline pre-trained engine)
-    var selectedTab by remember { mutableIntStateOf(0) }
     var selectedSide by remember { mutableStateOf<PieceColor?>(PieceColor.WHITE) }
     var showAvatarEditor by remember { mutableStateOf(false) }
 
-    val isAiTab = selectedTab == 0
-    val currentAvatar = if (isAiTab) settings.botAvatar else settings.offlineBotAvatar
-    val currentElo = if (isAiTab) settings.botElo else settings.offlineBotElo
+    val currentAvatar = settings.botAvatar
+    val currentElo = settings.botElo
     val eloTier = when (currentElo) {
         in 1..500 -> strings.eloBeginner
         in 501..1100 -> strings.eloIntermediate
@@ -101,7 +91,7 @@ fun BotSetupScreen(
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Top bar with Back arrow
+            // Clean header with back arrow and Play with Bots title (no AI/BOT tabs or top BOT badge)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -125,38 +115,7 @@ fun BotSetupScreen(
                 )
             }
 
-            // Segmented Top Tabs: AI | BOT
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    BotModeTabButton(
-                        title = strings.botTabAi,
-                        icon = Icons.Filled.AutoAwesome,
-                        selected = isAiTab,
-                        onClick = { selectedTab = 0 },
-                        testTag = "bot_tab_ai",
-                        modifier = Modifier.weight(1f)
-                    )
-                    BotModeTabButton(
-                        title = strings.botTabOffline,
-                        icon = Icons.Filled.SmartToy,
-                        selected = !isAiTab,
-                        onClick = { selectedTab = 1 },
-                        testTag = "bot_tab_offline",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            // Main setup card for active tab
+            // Single clean setup card
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
@@ -164,48 +123,10 @@ fun BotSetupScreen(
                 tonalElevation = 3.dp
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    // Tab badge & description
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isAiTab) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (isAiTab) Icons.Filled.AutoAwesome else Icons.Filled.OfflineBolt,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(15.dp),
-                                    tint = if (isAiTab) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                                Text(
-                                    text = if (isAiTab) settings.apiProvider.displayName else strings.offlineBadgeLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isAiTab) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = if (isAiTab) strings.aiBotTabDesc else strings.offlineBotTabDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
                     // Customizable Avatar
                     Box(
                         modifier = Modifier
@@ -216,20 +137,20 @@ fun BotSetupScreen(
                     ) {
                         AvatarPortrait(
                             config = currentAvatar,
-                            size = 112.dp,
+                            size = 118.dp,
                             borderColor = MaterialTheme.colorScheme.tertiary
                         )
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.tertiary),
+                                .background(MaterialTheme.colorScheme.primary),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Edit,
                                 contentDescription = strings.editBotAvatarTitle,
-                                tint = Color(0xFF1A1A1A),
+                                tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(17.dp)
                             )
                         }
@@ -272,8 +193,7 @@ fun BotSetupScreen(
                         Slider(
                             value = currentElo.toFloat(),
                             onValueChange = { value ->
-                                val clamped = value.roundToInt().coerceIn(1, 2500)
-                                if (isAiTab) onAiBotEloChange(clamped) else onOfflineBotEloChange(clamped)
+                                onBotEloChange(value.roundToInt().coerceIn(1, 2500))
                             },
                             valueRange = 1f..2500f,
                             modifier = Modifier
@@ -320,10 +240,7 @@ fun BotSetupScreen(
                     }
 
                     Button(
-                        onClick = {
-                            if (isAiTab) onStartAiBotMatch(selectedSide)
-                            else onStartOfflineBotMatch(selectedSide)
-                        },
+                        onClick = { onStartBotMatch(selectedSide) },
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -346,50 +263,9 @@ fun BotSetupScreen(
             strings = strings,
             onDismiss = { showAvatarEditor = false },
             onConfirm = { newAvatar ->
-                if (isAiTab) onAiBotAvatarSave(newAvatar) else onOfflineBotAvatarSave(newAvatar)
+                onBotAvatarSave(newAvatar)
                 showAvatarEditor = false
             }
         )
-    }
-}
-
-@Composable
-private fun BotModeTabButton(
-    title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier
-            .height(48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .testTag(testTag),
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-        tonalElevation = if (selected) 3.dp else 0.dp
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }

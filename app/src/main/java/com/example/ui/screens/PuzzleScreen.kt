@@ -79,7 +79,7 @@ fun PuzzleScreen(
                     FilterChip(
                         selected = selectedDiff == diff, onClick = { selectedDiff = diff },
                         label = { Text("${strings.difficultyName(diff)} ($count)") },
-                        leadingIcon = if (diff == PuzzleDifficulty.BRILLIANT) ({ Icon(Icons.Filled.AutoAwesome, null, modifier = Modifier.size(16.dp), tint = Color(0xFF14B8C4)) }) else null
+                        leadingIcon = if (diff == PuzzleDifficulty.BRILLIANT) ({ Icon(Icons.Filled.AutoAwesome, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface) }) else null
                     )
                 }
             }
@@ -93,8 +93,10 @@ fun PuzzleScreen(
                 items(filtered, key = { it.id }) { item ->
                     val isSolved = item.id in solvedIds
                     val accentColor = when (item.difficulty) {
-                        PuzzleDifficulty.EASY -> Color(0xFF4F8A46); PuzzleDifficulty.MEDIUM -> Color(0xFF2B7DE9)
-                        PuzzleDifficulty.HARD -> Color(0xFFD97706); PuzzleDifficulty.BRILLIANT -> Color(0xFF14B8C4)
+                        PuzzleDifficulty.EASY -> MaterialTheme.colorScheme.tertiary
+                        PuzzleDifficulty.MEDIUM -> MaterialTheme.colorScheme.secondary
+                        PuzzleDifficulty.HARD -> MaterialTheme.colorScheme.onSurfaceVariant
+                        PuzzleDifficulty.BRILLIANT -> MaterialTheme.colorScheme.primary
                     }
                     Surface(
                         modifier = Modifier.height(64.dp).clip(RoundedCornerShape(14.dp)).border(if (isSolved) 2.dp else 1.dp, if (isSolved) accentColor else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)).clickable { onSelectPuzzle(item) }.testTag("puzzle_item_${item.id}"),
@@ -103,7 +105,7 @@ fun PuzzleScreen(
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("${item.id}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                if (item.isBrilliant) Text("!!", style = MaterialTheme.typography.labelSmall, color = Color(0xFF14B8C4), fontWeight = FontWeight.Bold)
+                                if (item.isBrilliant) Text("!!", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                 else if (item.solutionUci.size >= 3) Text("${(item.solutionUci.size + 1) / 2}M", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (isSolved) Icon(Icons.Filled.CheckCircle, null, tint = accentColor, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(14.dp))

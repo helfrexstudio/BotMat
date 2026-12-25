@@ -3,7 +3,6 @@ package com.example.data
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.model.AccessoryStyle
-import com.example.model.ApiProvider
 import com.example.model.AppLanguage
 import com.example.model.AvatarConfig
 import com.example.model.AvatarGender
@@ -19,8 +18,6 @@ class BotMatPreferences(context: Context) {
         context.getSharedPreferences("botmat_prefs", Context.MODE_PRIVATE)
 
     fun load(): BotMatSettings {
-        val providerId = prefs.getString(KEY_PROVIDER, ApiProvider.GEMINI.id) ?: ApiProvider.GEMINI.id
-        val provider = ApiProvider.entries.firstOrNull { it.id == providerId } ?: ApiProvider.GEMINI
         val solvedRaw = prefs.getStringSet(KEY_SOLVED_PUZZLES, emptySet()) ?: emptySet()
         val solvedIds = solvedRaw.mapNotNull { it.toIntOrNull() }.toSet()
         val coachAvatars = CoachType.entries.associateWith { coach ->
@@ -29,21 +26,22 @@ class BotMatPreferences(context: Context) {
         }
         val defaultSettings = BotMatSettings()
         val botAvatarJson = prefs.getString(KEY_BOT_AVATAR, null)
-        val botAvatar = if (botAvatarJson != null) decodeAvatar(botAvatarJson, defaultSettings.botAvatar) else defaultSettings.botAvatar
-        val offlineAvatarJson = prefs.getString(KEY_OFFLINE_BOT_AVATAR, null)
-        val offlineBotAvatar = if (offlineAvatarJson != null) decodeAvatar(offlineAvatarJson, defaultSettings.offlineBotAvatar) else defaultSettings.offlineBotAvatar
+            ?: prefs.getString(KEY_LEGACY_OFFLINE_BOT_AVATAR, null)
+        val botAvatar = if (botAvatarJson != null) {
+            decodeAvatar(botAvatarJson, defaultSettings.botAvatar)
+        } else defaultSettings.botAvatar
+        val botElo = if (prefs.contains(KEY_BOT_ELO)) {
+            prefs.getInt(KEY_BOT_ELO, 900)
+        } else {
+            prefs.getInt(KEY_LEGACY_OFFLINE_BOT_ELO, 900)
+        }.coerceIn(1, 2500)
+
         return BotMatSettings(
-            isOnboarded = prefs.getBoolean(KEY_ONBOARDED, false),
-            apiProvider = provider,
-            apiKey = prefs.getString(KEY_API_KEY, "") ?: "",
-            modelName = prefs.getString(KEY_MODEL_NAME, provider.defaultModel) ?: provider.defaultModel,
             language = AppLanguage.fromCode(prefs.getString(KEY_LANGUAGE, AppLanguage.ENGLISH.code) ?: "en"),
             boardTheme = BoardTheme.fromId(prefs.getString(KEY_BOARD_THEME, BoardTheme.GREEN_WHITE.id) ?: "green_white"),
             selectedCoach = CoachType.fromId(prefs.getString(KEY_COACH_TYPE, CoachType.MAN.id) ?: "man"),
-            botElo = prefs.getInt(KEY_BOT_ELO, 800).coerceIn(1, 2500),
-            offlineBotElo = prefs.getInt(KEY_OFFLINE_BOT_ELO, 900).coerceIn(1, 2500),
+            botElo = botElo,
             botAvatar = botAvatar,
-            offlineBotAvatar = offlineBotAvatar,
             coachAvatars = coachAvatars,
             solvedPuzzleIds = solvedIds,
             showSuggestions = prefs.getBoolean(KEY_SHOW_SUGGESTIONS, true),
@@ -55,17 +53,11 @@ class BotMatPreferences(context: Context) {
 
     fun save(settings: BotMatSettings) {
         val editor = prefs.edit()
-            .putBoolean(KEY_ONBOARDED, settings.isOnboarded)
-            .putString(KEY_PROVIDER, settings.apiProvider.id)
-            .putString(KEY_API_KEY, settings.apiKey)
-            .putString(KEY_MODEL_NAME, settings.modelName)
             .putString(KEY_LANGUAGE, settings.language.code)
             .putString(KEY_BOARD_THEME, settings.boardTheme.id)
             .putString(KEY_COACH_TYPE, settings.selectedCoach.id)
             .putInt(KEY_BOT_ELO, settings.botElo.coerceIn(1, 2500))
-            .putInt(KEY_OFFLINE_BOT_ELO, settings.offlineBotElo.coerceIn(1, 2500))
             .putString(KEY_BOT_AVATAR, encodeAvatar(settings.botAvatar))
-            .putString(KEY_OFFLINE_BOT_AVATAR, encodeAvatar(settings.offlineBotAvatar))
             .putStringSet(KEY_SOLVED_PUZZLES, settings.solvedPuzzleIds.map { it.toString() }.toSet())
             .putBoolean(KEY_SHOW_SUGGESTIONS, settings.showSuggestions)
             .putBoolean(KEY_SHOW_THREATS, settings.showThreats)
@@ -103,17 +95,13 @@ class BotMatPreferences(context: Context) {
     } catch (_: Exception) { fallback }
 
     companion object {
-        private const val KEY_ONBOARDED = "onboarded"
-        private const val KEY_PROVIDER = "api_provider"
-        private const val KEY_API_KEY = "api_key"
-        private const val KEY_MODEL_NAME = "model_name"
         private const val KEY_LANGUAGE = "language"
         private const val KEY_BOARD_THEME = "board_theme"
         private const val KEY_COACH_TYPE = "coach_type"
         private const val KEY_BOT_ELO = "bot_elo"
-        private const val KEY_OFFLINE_BOT_ELO = "offline_bot_elo"
         private const val KEY_BOT_AVATAR = "bot_avatar"
-        private const val KEY_OFFLINE_BOT_AVATAR = "offline_bot_avatar"
+        private const val KEY_LEGACY_OFFLINE_BOT_ELO = "offline_bot_elo"
+        private const val KEY_LEGACY_OFFLINE_BOT_AVATAR = "offline_bot_avatar"
         private const val KEY_COACH_AVATAR_PREFIX = "coach_avatar_"
         private const val KEY_SOLVED_PUZZLES = "solved_puzzles"
         private const val KEY_SHOW_SUGGESTIONS = "show_suggestions"

@@ -20,28 +20,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,13 +47,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.i18n.LocalizedStrings
-import com.example.model.ApiProvider
 import com.example.model.AppLanguage
 import com.example.model.AvatarConfig
 import com.example.model.BoardTheme
@@ -71,22 +59,17 @@ import com.example.model.CoachType
 import com.example.ui.components.AvatarEditorDialog
 import com.example.ui.components.AvatarPortrait
 import com.example.ui.components.MiniBoardPreview
-import com.example.viewmodel.ApiTestState
 
 private enum class SettingsDialogType {
     LANGUAGE,
     BOARD_THEME,
-    COACH,
-    API
+    COACH
 }
 
 @Composable
 fun SettingsScreen(
     settings: BotMatSettings,
     strings: LocalizedStrings,
-    apiTestState: ApiTestState,
-    onSaveApi: (ApiProvider, String, String) -> Unit,
-    onTestApi: (ApiProvider, String, String) -> Unit,
     onBoardThemeChange: (BoardTheme) -> Unit,
     onCoachChange: (CoachType) -> Unit,
     onCoachAvatarSave: (CoachType, AvatarConfig) -> Unit,
@@ -144,18 +127,9 @@ fun SettingsScreen(
                 onClick = { openDialog = SettingsDialogType.COACH }
             )
 
-            // 4. API Connection button
-            SettingsMenuButton(
-                icon = Icons.Filled.Key,
-                title = strings.apiSectionTitle,
-                summary = settings.apiProvider.displayName,
-                testTag = "settings_btn_api",
-                onClick = { openDialog = SettingsDialogType.API }
-            )
-
             Spacer(Modifier.height(6.dp))
 
-            // 5. ABOUT / DEVELOPER — always directly visible on SettingsScreen
+            // 4. ABOUT / DEVELOPER — always directly visible on SettingsScreen
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
@@ -215,7 +189,6 @@ fun SettingsScreen(
         }
     }
 
-    // Modal dialogs for each grouped Settings button
     when (openDialog) {
         SettingsDialogType.LANGUAGE -> SettingsOptionDialog(
             title = strings.languageTitle,
@@ -367,15 +340,6 @@ fun SettingsScreen(
             }
         }
 
-        SettingsDialogType.API -> ApiSettingsDialog(
-            settings = settings,
-            strings = strings,
-            apiTestState = apiTestState,
-            onSaveApi = onSaveApi,
-            onTestApi = onTestApi,
-            onDismiss = { openDialog = null }
-        )
-
         null -> {}
     }
 
@@ -509,130 +473,6 @@ private fun SettingsOptionDialog(
                 ) {
                     content()
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ApiSettingsDialog(
-    settings: BotMatSettings,
-    strings: LocalizedStrings,
-    apiTestState: ApiTestState,
-    onSaveApi: (ApiProvider, String, String) -> Unit,
-    onTestApi: (ApiProvider, String, String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var provider by remember(settings.apiProvider) { mutableStateOf(settings.apiProvider) }
-    var apiKey by remember(settings.apiKey) { mutableStateOf(settings.apiKey) }
-    var modelName by remember(settings.modelName) { mutableStateOf(settings.modelName) }
-    var showKey by remember { mutableStateOf(false) }
-    var savedBanner by remember { mutableStateOf(false) }
-
-    SettingsOptionDialog(
-        title = strings.apiSectionTitle,
-        closeLabel = strings.closeBtn,
-        onDismiss = onDismiss
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ApiProvider.entries.forEach { p ->
-                FilterChip(
-                    selected = provider == p,
-                    onClick = {
-                        provider = p
-                        modelName = p.defaultModel
-                        savedBanner = false
-                    },
-                    label = { Text(p.displayName) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-        OutlinedTextField(
-            value = apiKey,
-            onValueChange = {
-                apiKey = it
-                savedBanner = false
-            },
-            label = { Text(strings.changeApiKey) },
-            trailingIcon = {
-                IconButton(onClick = { showKey = !showKey }) {
-                    Icon(
-                        imageVector = if (showKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                        contentDescription = null
-                    )
-                }
-            },
-            visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = modelName,
-            onValueChange = {
-                modelName = it
-                savedBanner = false
-            },
-            label = { Text(strings.modelLabel) },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        when (apiTestState) {
-            ApiTestState.Success -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Filled.CheckCircle, null, tint = Color(0xFF22C55E), modifier = Modifier.size(18.dp))
-                Text(strings.connectionOk, color = Color(0xFF22C55E), style = MaterialTheme.typography.bodySmall)
-            }
-            is ApiTestState.Failed -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Filled.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                Text(strings.connectionFailed, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-            else -> {}
-        }
-
-        if (savedBanner) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
-                Text(strings.savedToast, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedButton(
-                onClick = { onTestApi(provider, apiKey, modelName) },
-                enabled = apiKey.isNotBlank() && apiTestState !is ApiTestState.Testing,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.height(48.dp)
-            ) {
-                if (apiTestState is ApiTestState.Testing) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                } else {
-                    Text(strings.testConnection)
-                }
-            }
-            Button(
-                onClick = {
-                    onSaveApi(provider, apiKey, modelName)
-                    savedBanner = true
-                },
-                enabled = apiKey.isNotBlank(),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .testTag("settings_save_api_button")
-            ) {
-                Text(strings.saveBtn)
             }
         }
     }

@@ -90,13 +90,18 @@ fun AvatarPortrait(
     config: AvatarConfig,
     modifier: Modifier = Modifier,
     size: Dp = 72.dp,
-    borderColor: Color = Color(0xFFD4A857),
-    backgroundTint: Color = Color(0xFFE9EDF2)
+    borderColor: Color = Color(0xFF7D828C),
+    backgroundTint: Color = Color(0xFFE6E8EC)
 ) {
     val skin = Color(config.skinColorHex)
+    val skinLight = liftColor(skin, 0.20f)
+    val skinShade = shadeColor(skin, 0.80f)
+    val skinDeep = shadeColor(skin, 0.66f)
     val hair = Color(config.hairColorHex)
     val eyeColor = Color(config.eyeColorHex)
     val shirt = Color(config.shirtColorHex)
+    val shirtDark = shadeColor(shirt, 0.72f)
+    val shirtLight = liftColor(shirt, 0.14f)
     val isFemale = config.gender == AvatarGender.FEMALE
 
     Box(
@@ -108,94 +113,214 @@ fun AvatarPortrait(
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             val w = this.size.width; val h = this.size.height; val cx = w * 0.5f
-            drawRect(brush = Brush.verticalGradient(listOf(backgroundTint, backgroundTint.copy(alpha = 0.85f))))
+            // Soft studio backdrop vignette
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(liftColor(backgroundTint, 0.35f), backgroundTint, shadeColor(backgroundTint, 0.86f)),
+                    center = Offset(cx, h * 0.34f),
+                    radius = w * 0.78f
+                )
+            )
 
             // Back hair layer
             drawHairBackLayer(config.hairStyle, hair, w, h, cx, isThumbnail = false)
 
-            // Shoulders & shirt
+            // Sculpted shoulders & shaded shirt
             val shoulderTop = h * 0.69f
             val shirtSpread = if (isFemale) 0.14f else 0.10f
             val shirtPath = Path().apply {
-                moveTo(w * 0.08f, h * 1.05f)
+                moveTo(w * 0.06f, h * 1.05f)
                 quadraticTo(w * shirtSpread, shoulderTop, cx, shoulderTop)
-                quadraticTo(w * (1f - shirtSpread), shoulderTop, w * 0.92f, h * 1.05f)
+                quadraticTo(w * (1f - shirtSpread), shoulderTop, w * 0.94f, h * 1.05f)
                 close()
             }
-            drawPath(shirtPath, color = shirt)
-            drawArc(Color.White.copy(alpha = 0.22f), 20f, 140f, false, Offset(w * 0.36f, h * 0.64f), Size(w * 0.28f, h * 0.14f), style = Stroke(w * 0.025f, cap = StrokeCap.Round))
+            drawPath(
+                shirtPath,
+                brush = Brush.linearGradient(
+                    colors = listOf(shirtLight, shirt, shirtDark),
+                    start = Offset(w * 0.25f, shoulderTop),
+                    end = Offset(w * 0.80f, h * 1.02f)
+                )
+            )
+            // Subtle shirt fabric fold shadows
+            drawLine(shirtDark.copy(alpha = 0.42f), Offset(w * 0.27f, h * 0.76f), Offset(w * 0.22f, h * 0.98f), w * 0.018f, StrokeCap.Round)
+            drawLine(shirtDark.copy(alpha = 0.42f), Offset(w * 0.73f, h * 0.76f), Offset(w * 0.78f, h * 0.98f), w * 0.018f, StrokeCap.Round)
+            // Collar rim shadow
+            drawArc(Color.Black.copy(alpha = 0.18f), 15f, 150f, false, Offset(w * 0.35f, h * 0.655f), Size(w * 0.30f, h * 0.145f), style = Stroke(w * 0.032f, cap = StrokeCap.Round))
+            drawArc(Color.White.copy(alpha = 0.22f), 20f, 140f, false, Offset(w * 0.36f, h * 0.642f), Size(w * 0.28f, h * 0.135f), style = Stroke(w * 0.020f, cap = StrokeCap.Round))
 
-            // Neck accessories (scarf / tie)
+            // Neck with anatomical shading & cast shadow beneath chin
+            drawRoundRect(
+                brush = Brush.horizontalGradient(listOf(skinShade, skin, skinShade), cx - w * 0.095f, cx + w * 0.095f),
+                topLeft = Offset(cx - w * 0.09f, h * 0.56f),
+                size = Size(w * 0.18f, h * 0.18f),
+                cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
+            )
+            drawOval(
+                brush = Brush.verticalGradient(listOf(skinDeep.copy(alpha = 0.55f), Color.Transparent)),
+                topLeft = Offset(cx - w * 0.095f, h * 0.58f),
+                size = Size(w * 0.19f, h * 0.085f)
+            )
+
+            // Neck accessories (scarf / tie / choker)
+            if (config.accessory == AccessoryStyle.CHOKER) {
+                drawRoundRect(Color(0xFF18181B), Offset(cx - w * 0.095f, h * 0.635f), Size(w * 0.19f, h * 0.034f), CornerRadius(w * 0.015f))
+                drawCircle(Color(0xFFE5E7EB), w * 0.018f, Offset(cx, h * 0.652f))
+            }
             if (config.accessory == AccessoryStyle.SCARF) {
-                drawRoundRect(Color(0xFFB91C1C), Offset(w * 0.31f, h * 0.63f), Size(w * 0.38f, h * 0.10f), CornerRadius(w * 0.05f, w * 0.05f))
-                drawRoundRect(Color(0xFF991B1B), Offset(w * 0.56f, h * 0.68f), Size(w * 0.10f, h * 0.22f), CornerRadius(w * 0.03f, w * 0.03f))
+                drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF525866), Color(0xFF343942))), Offset(w * 0.30f, h * 0.63f), Size(w * 0.40f, h * 0.105f), CornerRadius(w * 0.05f))
+                drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF454B57), Color(0xFF282C34))), Offset(w * 0.55f, h * 0.68f), Size(w * 0.105f, h * 0.23f), CornerRadius(w * 0.03f))
+                drawLine(Color.White.copy(alpha = 0.16f), Offset(w * 0.34f, h * 0.66f), Offset(w * 0.66f, h * 0.66f), w * 0.014f, StrokeCap.Round)
             }
             if (config.accessory == AccessoryStyle.TIE) {
                 drawPath(Path().apply {
-                    moveTo(cx - w * 0.08f, h * 0.69f); lineTo(cx + w * 0.08f, h * 0.69f)
-                    lineTo(cx, h * 0.78f); close()
-                }, Color.White.copy(alpha = 0.90f))
+                    moveTo(cx - w * 0.095f, h * 0.685f); lineTo(cx + w * 0.095f, h * 0.685f)
+                    lineTo(cx, h * 0.785f); close()
+                }, Color(0xFFF3F4F6))
                 drawPath(Path().apply {
-                    moveTo(cx - w * 0.04f, h * 0.71f); lineTo(cx + w * 0.04f, h * 0.71f)
-                    lineTo(cx + w * 0.055f, h * 0.94f); lineTo(cx, h * 1.01f); lineTo(cx - w * 0.055f, h * 0.94f); close()
-                }, Color(0xFF991B1B))
+                    moveTo(cx - w * 0.042f, h * 0.705f); lineTo(cx + w * 0.042f, h * 0.705f)
+                    lineTo(cx + w * 0.058f, h * 0.945f); lineTo(cx, h * 1.015f); lineTo(cx - w * 0.058f, h * 0.945f); close()
+                }, Brush.verticalGradient(listOf(Color(0xFF991B1B), Color(0xFF5B1010))))
+                drawRoundRect(Color(0xFF7F1D1D), Offset(cx - w * 0.036f, h * 0.695f), Size(w * 0.072f, h * 0.055f), CornerRadius(w * 0.02f))
             }
 
-            // Neck & ears
-            drawRoundRect(skin, Offset(cx - w * 0.09f, h * 0.56f), Size(w * 0.18f, h * 0.18f), CornerRadius(w * 0.06f, w * 0.06f))
-            drawOval(Color.Black.copy(alpha = 0.10f), Offset(cx - w * 0.09f, h * 0.58f), Size(w * 0.18f, h * 0.07f))
-            drawCircle(skin, radius = w * 0.055f, center = Offset(w * 0.27f, h * 0.42f))
-            drawCircle(skin, radius = w * 0.055f, center = Offset(w * 0.73f, h * 0.42f))
+            // Realistic ears with inner concha shadow
+            listOf(w * 0.268f, w * 0.732f).forEach { ex ->
+                drawOval(
+                    brush = Brush.radialGradient(listOf(skin, skinShade), Offset(ex, h * 0.415f), w * 0.065f),
+                    topLeft = Offset(ex - w * 0.045f, h * 0.365f),
+                    size = Size(w * 0.090f, h * 0.115f)
+                )
+                drawOval(skinDeep.copy(alpha = 0.38f), Offset(ex - w * 0.022f, h * 0.39f), Size(w * 0.044f, h * 0.066f))
+            }
 
-            // Face
+            // Sculpted face with soft directional studio lighting
             val faceWidth = if (isFemale) w * 0.44f else w * 0.47f
-            drawRoundRect(skin, Offset(cx - faceWidth / 2f, h * 0.17f), Size(faceWidth, h * 0.48f), CornerRadius(faceWidth * (if (isFemale) 0.50f else 0.44f), faceWidth * (if (isFemale) 0.50f else 0.44f)))
-
-            if (isFemale) {
-                drawCircle(Color(0xFFE57373).copy(alpha = 0.22f), w * 0.048f, Offset(w * 0.36f, h * 0.48f))
-                drawCircle(Color(0xFFE57373).copy(alpha = 0.22f), w * 0.048f, Offset(w * 0.64f, h * 0.48f))
+            val faceLeft = cx - faceWidth / 2f
+            val faceTop = h * 0.17f
+            val faceHeight = h * 0.48f
+            val faceRadius = faceWidth * (if (isFemale) 0.50f else 0.44f)
+            drawRoundRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(skinLight, skin, skinShade),
+                    center = Offset(cx - w * 0.05f, h * 0.34f),
+                    radius = w * 0.36f
+                ),
+                topLeft = Offset(faceLeft, faceTop),
+                size = Size(faceWidth, faceHeight),
+                cornerRadius = CornerRadius(faceRadius, faceRadius)
+            )
+            // Soft jawline contour shadow
+            drawArc(
+                color = skinDeep.copy(alpha = 0.24f),
+                startAngle = 22f,
+                sweepAngle = 136f,
+                useCenter = false,
+                topLeft = Offset(faceLeft + w * 0.015f, faceTop + faceHeight * 0.42f),
+                size = Size(faceWidth - w * 0.03f, faceHeight * 0.57f),
+                style = Stroke(w * 0.018f, cap = StrokeCap.Round)
+            )
+            // Soft diffused cheek blush (warmer & fuller for female, subtle healthy tone for male)
+            val blushAlpha = if (isFemale) 0.28f else 0.12f
+            listOf(w * 0.355f, w * 0.645f).forEach { bx ->
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFFE06D75).copy(alpha = blushAlpha), Color.Transparent),
+                        center = Offset(bx, h * 0.478f),
+                        radius = w * 0.072f
+                    ),
+                    radius = w * 0.072f,
+                    center = Offset(bx, h * 0.478f)
+                )
             }
 
             // Front hair layer
             drawHairFrontLayer(config.hairStyle, hair, w, h, isThumbnail = false)
 
-            // Eyes & brows
+            // Contoured eyebrows & layered realistic eyes
             val eyeY = h * 0.41f; val lx = w * 0.40f; val rx = w * 0.60f
-            val irisR = when (config.eyeStyle) { EyeStyle.WIDE -> w * 0.036f; EyeStyle.ALMOND -> w * 0.028f; else -> w * 0.031f }
-            val browColor = if (config.hairStyle == HairStyle.BALD) Color(0xFF4A3B31) else hair
-            val browTilt = if (config.eyeStyle == EyeStyle.DETERMINED) h * 0.018f else 0f
-            val browThick = if (isFemale) w * 0.018f else w * 0.026f
-            drawLine(browColor, Offset(lx - w * 0.055f, eyeY - h * 0.068f - browTilt), Offset(lx + w * 0.048f, eyeY - h * 0.068f + browTilt), browThick, StrokeCap.Round)
-            drawLine(browColor, Offset(rx - w * 0.048f, eyeY - h * 0.068f + browTilt), Offset(rx + w * 0.055f, eyeY - h * 0.068f - browTilt), browThick, StrokeCap.Round)
+            val irisR = when (config.eyeStyle) { EyeStyle.WIDE -> w * 0.037f; EyeStyle.ALMOND -> w * 0.029f; else -> w * 0.032f }
+            val browColor = if (config.hairStyle == HairStyle.BALD) Color(0xFF4A3B31) else shadeColor(hair, 0.85f)
+            val browTilt = if (config.eyeStyle == EyeStyle.DETERMINED) h * 0.016f else 0f
+            val browThick = if (isFemale) w * 0.015f else w * 0.022f
 
-            listOf(lx, rx).forEach { ex ->
+            // Curved natural eyebrows
+            drawPath(Path().apply {
+                moveTo(lx - w * 0.056f, eyeY - h * 0.062f - browTilt)
+                quadraticTo(lx - w * 0.006f, eyeY - h * 0.086f, lx + w * 0.049f, eyeY - h * 0.064f + browTilt)
+            }, browColor, style = Stroke(browThick, cap = StrokeCap.Round))
+            drawPath(Path().apply {
+                moveTo(rx - w * 0.049f, eyeY - h * 0.064f + browTilt)
+                quadraticTo(rx + w * 0.006f, eyeY - h * 0.086f, rx + w * 0.056f, eyeY - h * 0.062f - browTilt)
+            }, browColor, style = Stroke(browThick, cap = StrokeCap.Round))
+
+            val irisEdge = shadeColor(eyeColor, 0.52f)
+            val irisInner = liftColor(eyeColor, 0.30f)
+            listOf(lx, rx).forEachIndexed { idx, ex ->
+                // Subtle upper eyelid crease shadow
+                drawArc(skinDeep.copy(alpha = 0.36f), 200f, 140f, false, Offset(ex - w * 0.048f, eyeY - h * 0.050f), Size(w * 0.096f, h * 0.040f), style = Stroke(w * 0.009f, cap = StrokeCap.Round))
                 when (config.eyeStyle) {
-                    EyeStyle.HAPPY -> drawArc(Color(0xFF222222), 190f, 160f, false, Offset(ex - w * 0.045f, eyeY - h * 0.022f), Size(w * 0.09f, h * 0.05f), style = Stroke(w * 0.024f, cap = StrokeCap.Round))
+                    EyeStyle.HAPPY -> {
+                        drawArc(Color(0xFF1F1D1C), 192f, 156f, false, Offset(ex - w * 0.046f, eyeY - h * 0.020f), Size(w * 0.092f, h * 0.048f), style = Stroke(w * 0.023f, cap = StrokeCap.Round))
+                    }
                     EyeStyle.SERIOUS -> {
-                        drawOval(Color.White, Offset(ex - w * 0.045f, eyeY - h * 0.020f), Size(w * 0.09f, h * 0.040f))
-                        drawCircle(eyeColor, irisR * 0.85f, Offset(ex, eyeY))
-                        drawCircle(Color(0xFF111111), irisR * 0.45f, Offset(ex, eyeY))
-                        drawLine(Color(0xFF1F1F1F), Offset(ex - w * 0.048f, eyeY - h * 0.018f), Offset(ex + w * 0.048f, eyeY - h * 0.018f), w * 0.018f, StrokeCap.Round)
+                        drawOval(Brush.verticalGradient(listOf(Color(0xFFDDE1E7), Color.White)), Offset(ex - w * 0.046f, eyeY - h * 0.020f), Size(w * 0.092f, h * 0.040f))
+                        drawCircle(Brush.radialGradient(listOf(irisInner, eyeColor, irisEdge), Offset(ex, eyeY), irisR * 0.88f), irisR * 0.85f, Offset(ex, eyeY))
+                        drawCircle(Color(0xFF0E0E10), irisR * 0.44f, Offset(ex, eyeY))
+                        drawCircle(Color.White, irisR * 0.19f, Offset(ex - irisR * 0.25f, eyeY - irisR * 0.26f))
+                        drawLine(Color(0xFF171514), Offset(ex - w * 0.049f, eyeY - h * 0.017f), Offset(ex + w * 0.049f, eyeY - h * 0.017f), w * 0.019f, StrokeCap.Round)
                     }
                     else -> {
-                        val eh = if (config.eyeStyle == EyeStyle.WIDE) h * 0.068f else h * 0.052f
-                        drawOval(Color.White, Offset(ex - w * 0.045f, eyeY - eh / 2f), Size(w * 0.09f, eh))
-                        drawCircle(eyeColor, irisR, Offset(ex, eyeY))
-                        drawCircle(Color(0xFF111111), irisR * 0.50f, Offset(ex, eyeY))
-                        drawCircle(Color.White, irisR * 0.22f, Offset(ex - irisR * 0.28f, eyeY - irisR * 0.28f))
+                        val eh = if (config.eyeStyle == EyeStyle.WIDE) h * 0.068f else h * 0.054f
+                        // Sclera with top eyelid shadow
+                        drawOval(
+                            brush = Brush.verticalGradient(listOf(Color(0xFFD5DAE1), Color(0xFFFAFAFC), Color.White), eyeY - eh / 2f, eyeY + eh / 2f),
+                            topLeft = Offset(ex - w * 0.046f, eyeY - eh / 2f),
+                            size = Size(w * 0.092f, eh)
+                        )
+                        // Radial iris with dark limbal ring + bright inner glint
+                        drawCircle(
+                            brush = Brush.radialGradient(listOf(irisInner, eyeColor, irisEdge), Offset(ex, eyeY + irisR * 0.10f), irisR * 1.05f),
+                            radius = irisR,
+                            center = Offset(ex, eyeY)
+                        )
+                        drawCircle(irisEdge, irisR, Offset(ex, eyeY), style = Stroke(w * 0.005f))
+                        drawCircle(Color(0xFF0B0C0E), irisR * 0.48f, Offset(ex, eyeY))
+                        // Twin catchlights for lifelike sparkle
+                        drawCircle(Color.White, irisR * 0.24f, Offset(ex - irisR * 0.30f, eyeY - irisR * 0.28f))
+                        drawCircle(Color.White.copy(alpha = 0.78f), irisR * 0.11f, Offset(ex + irisR * 0.28f, eyeY + irisR * 0.26f))
+                        // Upper lash line
+                        drawArc(Color(0xFF171514), 192f, 156f, false, Offset(ex - w * 0.048f, eyeY - eh * 0.56f), Size(w * 0.096f, eh * 0.62f), style = Stroke(if (isFemale) w * 0.017f else w * 0.013f, cap = StrokeCap.Round))
                         if (isFemale) {
-                            drawArc(Color(0xFF1F1F1F), 195f, 150f, false, Offset(ex - w * 0.047f, eyeY - eh * 0.56f), Size(w * 0.094f, eh * 0.6f), style = Stroke(w * 0.014f, cap = StrokeCap.Round))
+                            val dir = if (idx == 0) -1f else 1f
+                            drawLine(Color(0xFF171514), Offset(ex + dir * w * 0.044f, eyeY - eh * 0.12f), Offset(ex + dir * w * 0.056f, eyeY - eh * 0.28f), w * 0.011f, StrokeCap.Round)
                         }
                     }
                 }
             }
 
-            // Nose & smile
-            drawArc(Color(0xFF8D5524).copy(alpha = 0.42f), 35f, 110f, false, Offset(cx - w * 0.032f, h * 0.46f), Size(w * 0.064f, h * 0.04f), style = Stroke(w * 0.016f, cap = StrokeCap.Round))
-            drawArc(if (isFemale) Color(0xFFB84A58) else Color(0xFF7D3C34), 20f, 140f, false, Offset(cx - w * 0.075f, h * 0.505f), Size(w * 0.15f, h * 0.065f), style = Stroke(if (isFemale) w * 0.025f else w * 0.022f, cap = StrokeCap.Round))
+            // Sculpted nose bridge highlight + tip shadow + subtle nostrils
+            drawLine(skinLight.copy(alpha = 0.52f), Offset(cx, h * 0.405f), Offset(cx, h * 0.468f), w * 0.016f, StrokeCap.Round)
+            drawArc(skinDeep.copy(alpha = 0.45f), 25f, 130f, false, Offset(cx - w * 0.031f, h * 0.462f), Size(w * 0.062f, h * 0.034f), style = Stroke(w * 0.013f, cap = StrokeCap.Round))
+            drawCircle(skinDeep.copy(alpha = 0.38f), w * 0.007f, Offset(cx - w * 0.017f, h * 0.483f))
+            drawCircle(skinDeep.copy(alpha = 0.38f), w * 0.007f, Offset(cx + w * 0.017f, h * 0.483f))
 
-            // Head & face accessories
-            drawAccessoryLayer(config.accessory, w, h, cx, lx, rx, eyeY, isThumbnail = false)
+            // Realistic contoured lips with soft gloss highlight
+            val lipBase = if (isFemale) Color(0xFFB94D5C) else Color(0xFF94524A)
+            val lipLight = liftColor(lipBase, 0.28f)
+            val lipDark = shadeColor(lipBase, 0.72f)
+            val mouthY = h * 0.532f
+            drawPath(Path().apply {
+                moveTo(cx - w * 0.072f, mouthY)
+                quadraticTo(cx, mouthY + h * 0.044f, cx + w * 0.072f, mouthY)
+                quadraticTo(cx, mouthY + h * 0.012f, cx - w * 0.072f, mouthY)
+                close()
+            }, Brush.verticalGradient(listOf(lipBase, lipLight), mouthY, mouthY + h * 0.038f))
+            drawArc(lipDark, 16f, 148f, false, Offset(cx - w * 0.072f, mouthY - h * 0.022f), Size(w * 0.144f, h * 0.048f), style = Stroke(if (isFemale) w * 0.016f else w * 0.014f, cap = StrokeCap.Round))
+            drawLine(Color.White.copy(alpha = 0.28f), Offset(cx - w * 0.022f, mouthY + h * 0.018f), Offset(cx + w * 0.022f, mouthY + h * 0.018f), w * 0.009f, StrokeCap.Round)
+
+            // Head, face & facial hair accessories (drawn with matched hairColor)
+            drawAccessoryLayer(config.accessory, hair, w, h, cx, lx, rx, eyeY, isThumbnail = false)
         }
     }
 }

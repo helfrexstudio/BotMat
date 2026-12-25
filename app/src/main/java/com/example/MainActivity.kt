@@ -32,12 +32,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.i18n.Strings
+import com.example.model.GameMode
 import com.example.model.MainTab
 import com.example.ui.screens.BotSetupScreen
 import com.example.ui.screens.GameScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LearnScreen
-import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.OnlineMatchScreen
 import com.example.ui.screens.PuzzleScreen
 import com.example.ui.screens.SettingsScreen
@@ -64,10 +64,9 @@ fun BotMatApp(vm: BotMatViewModel = viewModel()) {
     val isOnlineOpen by vm.isOnlineScreenOpen.collectAsStateWithLifecycle()
     val isBotSetupOpen by vm.isBotSetupOpen.collectAsStateWithLifecycle()
     val p2pStatus by vm.p2pStatus.collectAsStateWithLifecycle()
-    val apiTestState by vm.apiTestState.collectAsStateWithLifecycle()
     val strings = Strings.of(settings.language)
 
-    val showBottomBar = settings.isOnboarded && activeGame == null && !isOnlineOpen && !isBotSetupOpen
+    val showBottomBar = activeGame == null && !isOnlineOpen && !isBotSetupOpen
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -116,14 +115,6 @@ fun BotMatApp(vm: BotMatViewModel = viewModel()) {
                 .padding(innerPadding)
         ) {
             when {
-                !settings.isOnboarded -> {
-                    OnboardingScreen(
-                        strings = strings,
-                        apiTestState = apiTestState,
-                        onTestKey = { p, k, m -> vm.testApiKey(p, k, m) },
-                        onConfirm = { p, k, m -> vm.completeOnboarding(p, k, m) }
-                    )
-                }
                 activeGame != null -> {
                     val g = activeGame!!
                     GameScreen(
@@ -142,11 +133,10 @@ fun BotMatApp(vm: BotMatViewModel = viewModel()) {
                         onBack = vm::closeGame,
                         onPlayAgain = {
                             when (g.mode) {
-                                com.example.model.GameMode.BOT -> vm.startBotGame(g.playerColor)
-                                com.example.model.GameMode.OFFLINE_BOT -> vm.startOfflineBotGame(g.playerColor)
-                                com.example.model.GameMode.LEARN -> vm.startLearnGame()
-                                com.example.model.GameMode.PUZZLE -> vm.retryCurrentPuzzle()
-                                com.example.model.GameMode.ONLINE -> vm.closeGame()
+                                GameMode.BOT -> vm.startBotGame(g.playerColor)
+                                GameMode.LEARN -> vm.startLearnGame()
+                                GameMode.PUZZLE -> vm.retryCurrentPuzzle()
+                                GameMode.ONLINE -> vm.closeGame()
                             }
                         },
                         onNextPuzzle = vm::startNextPuzzle,
@@ -158,12 +148,9 @@ fun BotMatApp(vm: BotMatViewModel = viewModel()) {
                     BotSetupScreen(
                         settings = settings,
                         strings = strings,
-                        onAiBotEloChange = vm::setBotElo,
-                        onOfflineBotEloChange = vm::setOfflineBotElo,
-                        onAiBotAvatarSave = vm::updateBotAvatar,
-                        onOfflineBotAvatarSave = vm::updateOfflineBotAvatar,
-                        onStartAiBotMatch = vm::startBotGame,
-                        onStartOfflineBotMatch = vm::startOfflineBotGame,
+                        onBotEloChange = vm::setBotElo,
+                        onBotAvatarSave = vm::updateBotAvatar,
+                        onStartBotMatch = vm::startBotGame,
                         onBack = vm::closeBotSetup
                     )
                 }
@@ -201,9 +188,6 @@ fun BotMatApp(vm: BotMatViewModel = viewModel()) {
                         MainTab.SETTINGS -> SettingsScreen(
                             settings = settings,
                             strings = strings,
-                            apiTestState = apiTestState,
-                            onSaveApi = vm::updateApiSettings,
-                            onTestApi = vm::testApiKey,
                             onBoardThemeChange = vm::setBoardTheme,
                             onCoachChange = vm::setCoach,
                             onCoachAvatarSave = vm::updateCoachAvatar,

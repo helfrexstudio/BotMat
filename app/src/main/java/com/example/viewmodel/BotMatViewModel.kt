@@ -3,9 +3,9 @@ package com.example.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.ai.ChessAiService
 import com.example.data.BotMatPreferences
 import com.example.engine.AppliedMove
+import com.example.engine.ChessCoachAnalyzer
 import com.example.engine.ChessEngine
 import com.example.engine.ChessMove
 import com.example.engine.ChessState
@@ -14,7 +14,6 @@ import com.example.engine.PieceType
 import com.example.engine.PuzzleBank
 import com.example.i18n.LocalizedStrings
 import com.example.i18n.Strings
-import com.example.model.ApiProvider
 import com.example.model.AppLanguage
 import com.example.model.AvatarConfig
 import com.example.model.BoardTheme
@@ -70,16 +69,8 @@ data class ActiveGameUiState(
     val isHost: Boolean = false
 )
 
-sealed class ApiTestState {
-    data object Idle : ApiTestState()
-    data object Testing : ApiTestState()
-    data object Success : ApiTestState()
-    data class Failed(val message: String) : ApiTestState()
-}
-
 class BotMatViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = BotMatPreferences(application)
-    private val aiService = ChessAiService()
     val p2pManager = PeerMatchmakingManager(application)
 
     private val _settings = MutableStateFlow(prefs.load())
@@ -100,13 +91,10 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
     private val _localCountryCode = MutableStateFlow(CountryDetector.detectCountryCode(application))
     val localCountryCode: StateFlow<String> = _localCountryCode.asStateFlow()
 
-    private val _apiTestState = MutableStateFlow<ApiTestState>(ApiTestState.Idle)
-    val apiTestState: StateFlow<ApiTestState> = _apiTestState.asStateFlow()
-
     val p2pStatus: StateFlow<P2pStatus> = p2pManager.status
     val puzzles: List<PuzzleItem> get() = PuzzleBank.allPuzzles
 
-    private var aiJob: Job? = null
+    private var botJob: Job? = null
     private var hintJob: Job? = null
     private var movesSinceLastBotComment = 0
     private var lastCommentText = ""
@@ -137,42 +125,38 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun saveSettings(updated: BotMatSettings) { _settings.value = updated; prefs.save(updated) }
+    private fun saveSettings(updated: BotMatSettings) {
+        _settings.value = updated
+        prefs.save(updated)
+    }
+
     fun selectTab(tab: MainTab) { _activeTab.value = tab }
 
     fun refreshCountryCode() {
         _localCountryCode.value = CountryDetector.detectCountryCode(getApplication())
     }
 
-    fun completeOnboarding(provider: ApiProvider, apiKey: String, modelName: String) {
-        saveSettings(_settings.value.copy(isOnboarded = true, apiProvider = provider, apiKey = apiKey.trim(), modelName = modelName.trim().ifBlank { provider.defaultModel }))
-        _apiTestState.value = ApiTestState.Idle
-    }
-
-    fun updateApiSettings(provider: ApiProvider, apiKey: String, modelName: String) {
-        saveSettings(_settings.value.copy(apiProvider = provider, apiKey = apiKey.trim(), modelName = modelName.trim().ifBlank { provider.defaultModel }))
-    }
-
-    fun testApiKey(provider: ApiProvider, apiKey: String, modelName: String) {
-        viewModelScope.launch {
-            _apiTestState.value = ApiTestState.Testing
-            val res = aiService.testConnection(provider, apiKey, modelName)
-            _apiTestState.value = if (res.isSuccess) ApiTestState.Success else ApiTestState.Failed(res.exceptionOrNull()?.message ?: "Error")
-        }
-    }
-
     fun setLanguage(lang: AppLanguage) { saveSettings(_settings.value.copy(language = lang)) }
     fun setBoardTheme(theme: BoardTheme) { saveSettings(_settings.value.copy(boardTheme = theme)) }
     fun setCoach(coach: CoachType) { saveSettings(_settings.value.copy(selectedCoach = coach)) }
     fun setBotElo(elo: Int) { saveSettings(_settings.value.copy(botElo = elo.coerceIn(1, 2500))) }
-    fun setOfflineBotElo(elo: Int) { saveSettings(_settings.value.copy(offlineBotElo = elo.coerceIn(1, 2500))) }
     fun updateBotAvatar(avatar: AvatarConfig) { saveSettings(_settings.value.copy(botAvatar = avatar)) }
-    fun updateOfflineBotAvatar(avatar: AvatarConfig) { saveSettings(_settings.value.copy(offlineBotAvatar = avatar)) }
     fun updateCoachAvatar(coach: CoachType, avatar: AvatarConfig) {
-        val map = _settings.value.coachAvatars.toMutableMap(); map[coach] = avatar; saveSettings(_settings.value.copy(coachAvatars = map))
+        val map = _settings.value.coachAvatars.toMutableMap()
+        map[coach] = avatar
+        saveSettings(_settings.value.copy(coachAvatars = map))
     }
-    fun toggleSuggestions(enabled: Boolean) { saveSettings(_settings.value.copy(showSuggestions = enabled)); refreshArrows() }
-    fun toggleThreats(enabled: Boolean) { saveSettings(_settings.value.copy(showThreats = enabled)); refreshArrows() }
+
+    fun toggleSuggestions(enabled: Boolean) {
+        saveSettings(_settings.value.copy(showSuggestions = enabled))
+        refreshArrows()
+    }
+
+    fun toggleThreats(enabled: Boolean) {
+        saveSettings(_settings.value.copy(showThreats = enabled))
+        refreshArrows()
+    }
+
     fun toggleMoveSymbols(enabled: Boolean) { saveSettings(_settings.value.copy(showMoveSymbols = enabled)) }
     fun setGearDialogVisible(visible: Boolean) { _activeGame.update { it?.copy(showGearDialog = visible) } }
 
@@ -230,52 +214,50 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun startBotGame(selectedSide: PieceColor?) {
-        aiJob?.cancel()
+        botJob?.cancel()
         _isBotSetupOpen.value = false
         movesSinceLastBotComment = 0
         lastCommentText = ""
-        val cfg = _settings.value; val s = Strings.of(cfg.language)
+        val cfg = _settings.value
+        val s = Strings.of(cfg.language)
         val playerColor = selectedSide ?: if (Random.nextBoolean()) PieceColor.WHITE else PieceColor.BLACK
         _activeGame.value = ActiveGameUiState(
-            mode = GameMode.BOT, chessState = ChessEngine.initialState(), playerColor = playerColor,
-            speechMessage = s.botDefaultGreeting, speechSubtitle = "Elo ${cfg.botElo}"
+            mode = GameMode.BOT,
+            chessState = ChessEngine.initialState(),
+            playerColor = playerColor,
+            speechMessage = s.botDefaultGreeting,
+            speechSubtitle = "Elo ${cfg.botElo}"
         )
         refreshArrows()
-        if (playerColor == PieceColor.BLACK) triggerAiTurn(null, null, false, false, false, false)
-    }
-
-    fun startOfflineBotGame(selectedSide: PieceColor?) {
-        aiJob?.cancel()
-        _isBotSetupOpen.value = false
-        movesSinceLastBotComment = 0
-        lastCommentText = ""
-        val cfg = _settings.value; val s = Strings.of(cfg.language)
-        val playerColor = selectedSide ?: if (Random.nextBoolean()) PieceColor.WHITE else PieceColor.BLACK
-        _activeGame.value = ActiveGameUiState(
-            mode = GameMode.OFFLINE_BOT, chessState = ChessEngine.initialState(), playerColor = playerColor,
-            speechMessage = s.botDefaultGreeting, speechSubtitle = "${s.offlineBadgeLabel} • Elo ${cfg.offlineBotElo}"
-        )
-        refreshArrows()
-        if (playerColor == PieceColor.BLACK) triggerOfflineBotTurn(null, false, false, false, false)
+        if (playerColor == PieceColor.BLACK) {
+            triggerBotTurn(feedback = null, isNotableEvent = false)
+        }
     }
 
     fun startLearnGame() {
-        aiJob?.cancel()
+        botJob?.cancel()
         lastCommentText = ""
-        val cfg = _settings.value; val s = Strings.of(cfg.language)
+        val cfg = _settings.value
+        val s = Strings.of(cfg.language)
         _activeGame.value = ActiveGameUiState(
-            mode = GameMode.LEARN, chessState = ChessEngine.initialState(), playerColor = PieceColor.WHITE,
-            speechMessage = s.coachDefaultGreeting, speechSubtitle = "${s.coachName(cfg.selectedCoach)} • ${s.learnCoachBadge}"
+            mode = GameMode.LEARN,
+            chessState = ChessEngine.initialState(),
+            playerColor = PieceColor.WHITE,
+            speechMessage = s.coachDefaultGreeting,
+            speechSubtitle = "${s.coachName(cfg.selectedCoach)} • ${s.learnCoachBadge}"
         )
         refreshArrows()
     }
 
     fun startPuzzle(puzzle: PuzzleItem) {
-        aiJob?.cancel()
-        val cfg = _settings.value; val s = Strings.of(cfg.language)
+        botJob?.cancel()
+        val s = Strings.of(_settings.value.language)
         val state = ChessEngine.parseFen(puzzle.fen)
         _activeGame.value = ActiveGameUiState(
-            mode = GameMode.PUZZLE, chessState = state, playerColor = state.sideToMove, puzzle = puzzle,
+            mode = GameMode.PUZZLE,
+            chessState = state,
+            playerColor = state.sideToMove,
+            puzzle = puzzle,
             speechMessage = if (state.sideToMove == PieceColor.WHITE) s.whiteToMove else s.blackToMove,
             speechSubtitle = "${s.puzzleNumber(puzzle.id)} • ${s.difficultyName(puzzle.difficulty)}"
         )
@@ -295,7 +277,7 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun resignGame() {
-        aiJob?.cancel()
+        botJob?.cancel()
         val game = _activeGame.value ?: return
         val s = Strings.of(_settings.value.language)
         if (game.mode == GameMode.ONLINE) { p2pManager.sendResign(); p2pManager.stop() }
@@ -303,7 +285,8 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun closeGame() {
-        aiJob?.cancel(); hintJob?.cancel()
+        botJob?.cancel()
+        hintJob?.cancel()
         if (_activeGame.value?.mode == GameMode.ONLINE) p2pManager.stop()
         _activeGame.value = null
     }
@@ -332,10 +315,7 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
         if (game.chessState.sideToMove != game.playerColor) return
         if (game.chessState.board[from] == 0 || game.chessState.colorAt(from) != game.playerColor) return
         val legalTargets = ChessEngine.legalMovesFrom(game.chessState, from).map { it.to }.toSet()
-        if (to !in legalTargets) {
-            // Illegal drop: piece snaps back visually, player keeps their turn!
-            return
-        }
+        if (to !in legalTargets) return
         val isPromo = game.chessState.typeAt(from) == PieceType.PAWN && ChessEngine.rowOf(to).let { it == 0 || it == 7 }
         if (isPromo) {
             _activeGame.value = game.copy(pendingPromotion = PendingPromotion(from, to, game.playerColor), selectedSquare = null, legalTargets = emptySet())
@@ -353,10 +333,12 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun executePlayerMove(move: ChessMove) {
         val game = _activeGame.value ?: return
-        val cfg = _settings.value; val s = Strings.of(cfg.language)
+        val cfg = _settings.value
+        val s = Strings.of(cfg.language)
         if (game.mode == GameMode.PUZZLE) { handlePuzzleMove(game, move); return }
         val stateBefore = game.chessState
         val applied = ChessEngine.applyMove(stateBefore, move) ?: return
+
         if (game.mode == GameMode.ONLINE) {
             p2pManager.sendMove(applied.move.toUci())
             val overMsg = computeGameOverMessage(applied, game.playerColor, s)
@@ -368,41 +350,83 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
             )
             return
         }
-        val (bestBefore, bestScoreBefore) = ChessEngine.findBestMove(stateBefore, 2)
-        val badge = ChessEngine.classifyMove(stateBefore, applied.move, applied, bestBefore, bestScoreBefore)
-        val bestSan = bestBefore?.let { ChessEngine.applyMove(stateBefore, it)?.san }
+
         val newHistory = game.sanHistory + applied.san
         val overMsg = computeGameOverMessage(applied, game.playerColor, s)
-        val instantText = buildFallbackFeedback(s, badge, bestSan, applied.isEnPassant, applied.isCastleKingSide || applied.isCastleQueenSide, applied.isPromotion, applied.isCheck)
+
+        val (bestBefore, bestScoreBefore) = ChessEngine.findBestMove(stateBefore, depth = 2, timeBudgetMs = 220L)
+        val badge = ChessEngine.classifyMove(stateBefore, applied.move, applied, bestBefore, bestScoreBefore)
+        val bestSan = bestBefore?.let { ChessEngine.applyMove(stateBefore, it)?.san }
+        val evalBefore = ChessEngine.evaluate(stateBefore) * if (game.playerColor == PieceColor.WHITE) 1 else -1
+        val evalAfter = ChessEngine.evaluate(applied.newState) * if (game.playerColor == PieceColor.WHITE) 1 else -1
+        val openingName = ChessEngine.detectOpeningName(newHistory)
+        val localAnalysis = ChessCoachAnalyzer.analyzeMoveLocally(
+            stateBefore = stateBefore,
+            applied = applied,
+            badge = badge,
+            bestMoveBefore = bestBefore,
+            bestSan = bestSan,
+            openingName = openingName,
+            evalBeforeForPlayer = evalBefore,
+            evalAfterForPlayer = evalAfter
+        )
+        val feedback = ChessCoachAnalyzer.formatFeedback(
+            analysis = localAnalysis,
+            badge = badge,
+            lang = cfg.language,
+            s = s,
+            pickVaried = ::pickVaried
+        )
+
+        val isNotable = applied.isEnPassant ||
+            applied.isCastleKingSide ||
+            applied.isCastleQueenSide ||
+            applied.isPromotion ||
+            applied.isCheck ||
+            badge == MoveBadge.BRILLIANT ||
+            badge == MoveBadge.BLUNDER ||
+            badge == MoveBadge.MISTAKE
+
         _activeGame.value = game.copy(
-            chessState = applied.newState, selectedSquare = null, legalTargets = emptySet(),
-            lastMove = move.from to move.to, moveBadge = applied.move.to to badge, arrows = emptyList(),
-            sanHistory = newHistory, isGameOver = applied.isGameOver, gameOverMessage = overMsg,
-            speechMessage = when { overMsg != null -> overMsg; game.mode == GameMode.LEARN -> instantText; else -> "" },
+            chessState = applied.newState,
+            selectedSquare = null,
+            legalTargets = emptySet(),
+            lastMove = move.from to move.to,
+            moveBadge = applied.move.to to badge,
+            arrows = emptyList(),
+            sanHistory = newHistory,
+            isGameOver = applied.isGameOver,
+            gameOverMessage = overMsg,
+            speechMessage = when {
+                overMsg != null -> overMsg
+                game.mode == GameMode.LEARN -> feedback
+                else -> ""
+            },
             isAiThinking = !applied.isGameOver
         )
+
         if (!applied.isGameOver) {
             when (game.mode) {
-                GameMode.LEARN -> triggerLearnCoachTurn(applied, badge, bestSan, ChessEngine.detectOpeningName(newHistory), newHistory)
-                GameMode.OFFLINE_BOT -> triggerOfflineBotTurn(badge, applied.isEnPassant, applied.isCastleKingSide || applied.isCastleQueenSide, applied.isPromotion, applied.isCheck)
-                else -> triggerAiTurn(applied.san, badge, applied.isEnPassant, applied.isCastleKingSide || applied.isCastleQueenSide, applied.isPromotion, applied.isCheck)
+                GameMode.LEARN -> triggerLearnCoachTurn(newHistory)
+                else -> triggerBotTurn(feedback = feedback, isNotableEvent = isNotable)
             }
         }
     }
 
     private fun handlePuzzleMove(game: ActiveGameUiState, move: ChessMove) {
-        val cfg = _settings.value; val s = Strings.of(cfg.language)
+        val cfg = _settings.value
+        val s = Strings.of(cfg.language)
         val puzzle = game.puzzle ?: return
         val expectedUci = puzzle.solutionUci.getOrNull(game.puzzleStepIndex) ?: return
         val applied = ChessEngine.applyMove(game.chessState, move) ?: return
         val userUci = applied.move.toUci()
         val matches = userUci.equals(expectedUci, true) || userUci.take(4).equals(expectedUci.take(4), true) || applied.isCheckmate
         if (!matches) {
-            _activeGame.value = game.copy(selectedSquare = null, legalTargets = emptySet(), moveBadge = move.to to MoveBadge.MISTAKE, puzzleFailed = true, speechMessage = s.puzzleWrongMove)
-            if (cfg.apiKey.isNotBlank()) viewModelScope.launch {
-                val aiMsg = aiService.requestPuzzleCoachComment(cfg.apiProvider, cfg.apiKey, cfg.modelName, cfg.language, cfg.selectedCoach, false, puzzle.themeTag, puzzle.isBrilliant)
-                if (!aiMsg.isNullOrBlank()) _activeGame.update { g -> if (g?.puzzleFailed == true) g.copy(speechMessage = aiMsg) else g }
-            }
+            _activeGame.value = game.copy(
+                selectedSquare = null, legalTargets = emptySet(),
+                moveBadge = move.to to MoveBadge.MISTAKE,
+                puzzleFailed = true, speechMessage = s.puzzleWrongMove
+            )
             return
         }
         val badge = if (puzzle.isBrilliant) MoveBadge.BRILLIANT else MoveBadge.GOOD
@@ -412,24 +436,29 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
             _activeGame.value = game.copy(
                 chessState = applied.newState, selectedSquare = null, legalTargets = emptySet(),
                 lastMove = move.from to move.to, moveBadge = move.to to badge, arrows = emptyList(),
-                puzzleSolved = true, puzzleFailed = false, speechMessage = if (puzzle.isBrilliant) s.puzzleBrilliantSolved else s.puzzleSolved
+                puzzleSolved = true, puzzleFailed = false,
+                speechMessage = if (puzzle.isBrilliant) s.puzzleBrilliantSolved else s.puzzleSolved
             )
-            if (cfg.apiKey.isNotBlank()) viewModelScope.launch {
-                val aiMsg = aiService.requestPuzzleCoachComment(cfg.apiProvider, cfg.apiKey, cfg.modelName, cfg.language, cfg.selectedCoach, true, puzzle.themeTag, puzzle.isBrilliant)
-                if (!aiMsg.isNullOrBlank()) _activeGame.update { g -> if (g?.puzzleSolved == true) g.copy(speechMessage = aiMsg) else g }
-            }
         } else {
             _activeGame.value = game.copy(
                 chessState = applied.newState, selectedSquare = null, legalTargets = emptySet(),
                 lastMove = move.from to move.to, moveBadge = move.to to badge, arrows = emptyList(),
                 puzzleStepIndex = nextStep, puzzleFailed = false, speechMessage = s.thinking, isAiThinking = true
             )
-            aiJob = viewModelScope.launch {
-                delay(550)
+            botJob = viewModelScope.launch {
+                delay(520)
                 val gNow = _activeGame.value ?: return@launch
-                val oppApplied = puzzle.solutionUci.getOrNull(nextStep)?.let { ChessEngine.parseUci(it) }?.let { ChessEngine.applyMove(gNow.chessState, it) }
+                val oppApplied = puzzle.solutionUci.getOrNull(nextStep)
+                    ?.let { ChessEngine.parseUci(it) }
+                    ?.let { ChessEngine.applyMove(gNow.chessState, it) }
                 if (oppApplied != null) {
-                    _activeGame.value = gNow.copy(chessState = oppApplied.newState, lastMove = oppApplied.move.from to oppApplied.move.to, puzzleStepIndex = nextStep + 1, isAiThinking = false, speechMessage = s.puzzleOpponentReplied)
+                    _activeGame.value = gNow.copy(
+                        chessState = oppApplied.newState,
+                        lastMove = oppApplied.move.from to oppApplied.move.to,
+                        puzzleStepIndex = nextStep + 1,
+                        isAiThinking = false,
+                        speechMessage = s.puzzleOpponentReplied
+                    )
                 } else {
                     _activeGame.value = gNow.copy(isAiThinking = false, puzzleSolved = true, speechMessage = s.puzzleSolved)
                 }
@@ -437,98 +466,25 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun triggerAiTurn(
-        lastPlayerSan: String?,
-        lastBadge: MoveBadge?,
-        isEnPassant: Boolean,
-        isCastle: Boolean,
-        isPromo: Boolean,
-        isCheck: Boolean
-    ) {
-        aiJob?.cancel()
-        aiJob = viewModelScope.launch {
+    private fun triggerBotTurn(feedback: String?, isNotableEvent: Boolean) {
+        botJob?.cancel()
+        botJob = viewModelScope.launch {
             val game = _activeGame.value ?: return@launch
-            val cfg = _settings.value; val s = Strings.of(cfg.language)
-            val legalMoves = ChessEngine.generateLegalMoves(game.chessState)
-            if (legalMoves.isEmpty()) { _activeGame.update { it?.copy(isAiThinking = false) }; return@launch }
-
-            // Bot only speaks OCCASIONALLY — not every single move!
-            val isNotableEvent = isEnPassant || isCastle || isPromo || isCheck ||
-                lastBadge == MoveBadge.BRILLIANT || lastBadge == MoveBadge.BLUNDER
-            val shouldComment = isNotableEvent || movesSinceLastBotComment >= 2 || Random.nextFloat() < 0.30f
-
-            val aiResp = aiService.requestBotMoveAndComment(
-                cfg.apiProvider, cfg.apiKey, cfg.modelName, cfg.language, cfg.botElo,
-                game.chessState, lastPlayerSan, lastBadge, isEnPassant, isCastle,
-                legalMoves.map { it.toUci() }, shouldComment = shouldComment
-            )
-            val chosenMove = aiResp.moveUci?.let { ChessEngine.parseUci(it) }?.takeIf { c -> legalMoves.any { it.from == c.from && it.to == c.to } }
-                ?: withContext(Dispatchers.Default) { ChessEngine.pickEloMove(game.chessState, cfg.botElo) } ?: return@launch
-            delay(300)
-            val latest = _activeGame.value ?: return@launch
-            val applied = ChessEngine.applyMove(latest.chessState, chosenMove) ?: return@launch
-            val overMsg = computeGameOverMessage(applied, latest.playerColor, s)
-
-            val botComment = when {
-                overMsg != null -> overMsg
-                !shouldComment -> {
-                    movesSinceLastBotComment++
-                    ""
-                }
-                else -> {
-                    movesSinceLastBotComment = 0
-                    val chosen = aiResp.comment?.takeIf { it.isNotBlank() && it != lastCommentText }
-                        ?: when {
-                            isEnPassant -> s.enPassantLesson
-                            isCastle -> s.castleLesson
-                            isPromo -> s.promoLesson
-                            lastBadge != null -> buildFallbackFeedback(s, lastBadge, null, false, false, false, isCheck)
-                            else -> ""
-                        }
-                    lastCommentText = chosen
-                    chosen
-                }
-            }
-            _activeGame.value = latest.copy(
-                chessState = applied.newState,
-                lastMove = applied.move.from to applied.move.to,
-                sanHistory = latest.sanHistory + applied.san,
-                isAiThinking = false,
-                isGameOver = applied.isGameOver,
-                gameOverMessage = overMsg,
-                speechMessage = botComment
-            )
-            refreshArrows()
-        }
-    }
-
-    private fun triggerOfflineBotTurn(
-        lastBadge: MoveBadge?,
-        isEnPassant: Boolean,
-        isCastle: Boolean,
-        isPromo: Boolean,
-        isCheck: Boolean
-    ) {
-        aiJob?.cancel()
-        aiJob = viewModelScope.launch {
-            val game = _activeGame.value ?: return@launch
-            val cfg = _settings.value; val s = Strings.of(cfg.language)
+            val cfg = _settings.value
+            val s = Strings.of(cfg.language)
             val chosenMove = withContext(Dispatchers.Default) {
-                ChessEngine.pickOfflineTrainedMove(game.chessState, cfg.offlineBotElo)
+                ChessEngine.pickOfflineTrainedMove(game.chessState, cfg.botElo)
             }
             if (chosenMove == null) {
                 _activeGame.update { it?.copy(isAiThinking = false) }
                 return@launch
             }
-            delay(320)
+            delay(280)
             val latest = _activeGame.value ?: return@launch
             val applied = ChessEngine.applyMove(latest.chessState, chosenMove) ?: return@launch
             val overMsg = computeGameOverMessage(applied, latest.playerColor, s)
 
-            val isNotableEvent = isEnPassant || isCastle || isPromo || isCheck ||
-                lastBadge == MoveBadge.BRILLIANT || lastBadge == MoveBadge.BLUNDER
-            val shouldComment = isNotableEvent || movesSinceLastBotComment >= 2 || Random.nextFloat() < 0.28f
-
+            val shouldComment = feedback != null && (isNotableEvent || movesSinceLastBotComment >= 2 || Random.nextFloat() < 0.28f)
             val botComment = when {
                 overMsg != null -> overMsg
                 !shouldComment -> {
@@ -537,17 +493,7 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 else -> {
                     movesSinceLastBotComment = 0
-                    if (lastBadge != null || isNotableEvent) {
-                        buildFallbackFeedback(
-                            s = s,
-                            badge = lastBadge ?: MoveBadge.NORMAL,
-                            bestSan = null,
-                            isEnPassant = isEnPassant,
-                            isCastle = isCastle,
-                            isPromo = isPromo,
-                            isCheck = isCheck
-                        )
-                    } else ""
+                    feedback ?: ""
                 }
             }
             _activeGame.value = latest.copy(
@@ -563,37 +509,52 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun triggerLearnCoachTurn(playerApplied: AppliedMove, playerBadge: MoveBadge, bestSan: String?, openingName: String?, sanHistory: List<String>) {
-        aiJob?.cancel()
-        aiJob = viewModelScope.launch {
-            val cfg = _settings.value; val s = Strings.of(cfg.language)
+    private fun triggerLearnCoachTurn(sanHistory: List<String>) {
+        botJob?.cancel()
+        botJob = viewModelScope.launch {
+            val s = Strings.of(_settings.value.language)
             val gameBeforeReply = _activeGame.value ?: return@launch
-            val aiDeferred = launch {
-                val aiText = aiService.requestCoachFeedback(cfg.apiProvider, cfg.apiKey, cfg.modelName, cfg.language, cfg.selectedCoach, playerApplied.san, bestSan, playerBadge, playerApplied.isEnPassant, playerApplied.isCastleKingSide || playerApplied.isCastleQueenSide, playerApplied.isPromotion, playerApplied.isCheck, openingName, ChessEngine.toFen(playerApplied.newState))
-                if (!aiText.isNullOrBlank()) _activeGame.update { g -> g?.copy(speechMessage = aiText) }
+            val coachMove = withContext(Dispatchers.Default) {
+                ChessEngine.pickOfflineTrainedMove(gameBeforeReply.chessState, 2500)
             }
-            val coachMove = withContext(Dispatchers.Default) { ChessEngine.findBestMove(gameBeforeReply.chessState, 3).first ?: ChessEngine.pickEloMove(gameBeforeReply.chessState, 2500) }
-            delay(450); aiDeferred.join()
+            delay(380)
             val latest = _activeGame.value ?: return@launch
-            if (coachMove == null) { _activeGame.value = latest.copy(isAiThinking = false); return@launch }
+            if (coachMove == null) {
+                _activeGame.value = latest.copy(isAiThinking = false)
+                return@launch
+            }
             val coachApplied = ChessEngine.applyMove(latest.chessState, coachMove) ?: return@launch
             val overMsg = computeGameOverMessage(coachApplied, latest.playerColor, s)
-            _activeGame.value = latest.copy(chessState = coachApplied.newState, lastMove = coachApplied.move.from to coachApplied.move.to, sanHistory = sanHistory + coachApplied.san, isAiThinking = false, isGameOver = coachApplied.isGameOver, gameOverMessage = overMsg, speechMessage = overMsg ?: latest.speechMessage)
+            _activeGame.value = latest.copy(
+                chessState = coachApplied.newState,
+                lastMove = coachApplied.move.from to coachApplied.move.to,
+                sanHistory = sanHistory + coachApplied.san,
+                isAiThinking = false,
+                isGameOver = coachApplied.isGameOver,
+                gameOverMessage = overMsg,
+                speechMessage = overMsg ?: latest.speechMessage
+            )
             refreshArrows()
         }
     }
 
     private fun refreshArrows() {
         val game = _activeGame.value ?: return
-        if (game.mode == GameMode.ONLINE || game.mode == GameMode.PUZZLE || game.isGameOver) { _activeGame.update { it?.copy(arrows = emptyList()) }; return }
+        if (game.mode == GameMode.ONLINE || game.mode == GameMode.PUZZLE || game.isGameOver) {
+            _activeGame.update { it?.copy(arrows = emptyList()) }
+            return
+        }
         val cfg = _settings.value
-        if (!cfg.showSuggestions && !cfg.showThreats) { _activeGame.update { it?.copy(arrows = emptyList()) }; return }
+        if (!cfg.showSuggestions && !cfg.showThreats) {
+            _activeGame.update { it?.copy(arrows = emptyList()) }
+            return
+        }
         hintJob?.cancel()
         hintJob = viewModelScope.launch {
             val arrows = withContext(Dispatchers.Default) {
                 val list = mutableListOf<MoveArrow>()
                 if (game.chessState.sideToMove == game.playerColor) {
-                    if (cfg.showSuggestions) ChessEngine.findBestMove(game.chessState, 2).first?.let { list.add(MoveArrow(it.from, it.to, false)) }
+                    if (cfg.showSuggestions) ChessEngine.findBestMove(game.chessState, depth = 3, timeBudgetMs = 260L).first?.let { list.add(MoveArrow(it.from, it.to, false)) }
                     if (cfg.showThreats) ChessEngine.findThreatMove(game.chessState)?.let { list.add(MoveArrow(it.from, it.to, true)) }
                 }
                 list
@@ -609,27 +570,6 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
         return chosen
     }
 
-    private fun buildFallbackFeedback(
-        s: LocalizedStrings,
-        badge: MoveBadge,
-        bestSan: String?,
-        isEnPassant: Boolean,
-        isCastle: Boolean,
-        isPromo: Boolean,
-        isCheck: Boolean
-    ): String = when {
-        isEnPassant -> s.enPassantLesson
-        isCastle -> s.castleLesson
-        isPromo -> s.promoLesson
-        isCheck && badge != MoveBadge.BLUNDER && badge != MoveBadge.MISTAKE -> pickVaried(s.fallbackCheckPool)
-        badge == MoveBadge.BOOK -> pickVaried(s.fallbackBookPool)
-        badge == MoveBadge.BRILLIANT -> s.fallbackBrilliant
-        badge == MoveBadge.GOOD -> pickVaried(s.fallbackGoodPool)
-        badge == MoveBadge.NORMAL -> pickVaried(s.fallbackNormalPool)
-        badge == MoveBadge.MISTAKE -> s.fallbackMistake(bestSan)
-        else -> s.fallbackBlunder(bestSan)
-    }
-
     private fun computeGameOverMessage(applied: AppliedMove, playerColor: PieceColor, s: LocalizedStrings): String? = when {
         applied.isCheckmate -> if (applied.newState.sideToMove != playerColor) s.checkmateWin else s.checkmateLose
         applied.isStalemate -> s.stalemateDraw
@@ -637,5 +577,8 @@ class BotMatViewModel(application: Application) : AndroidViewModel(application) 
         else -> null
     }
 
-    override fun onCleared() { super.onCleared(); p2pManager.stop() }
+    override fun onCleared() {
+        super.onCleared()
+        p2pManager.stop()
+    }
 }
